@@ -180,6 +180,22 @@
   <!-- BƯỚC 2: TẠO BỘ ĐỀ & ĐÁP ÁN -->
   <div class="card">
     <h2>Bước 2: Tạo bộ Đề kiểm tra & Đáp án theo đúng Ma trận – Bản đặc tả ở trên</h2>
+      <div style="margin: 10px 0 14px; padding: 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;">
+    <div style="font-weight: 600; margin-bottom: 8px; color: #1e3a8a;">Nguồn Ma trận & Bản đặc tả để tạo đề:</div>
+    <label style="margin-right: 20px; cursor: pointer; font-weight: 500;">
+      <input type="radio" name="matrixSource" value="ai" checked onchange="toggleCustomMatrixUpload()">
+      Dùng Ma trận & Bản đặc tả vừa tạo ở Bước 1
+    </label>
+    <label style="cursor: pointer; font-weight: 500;">
+      <input type="radio" name="matrixSource" value="upload" onchange="toggleCustomMatrixUpload()">
+      Tải lên Ma trận & Bản đặc tả của giáo viên (.docx, .doc, .txt)
+    </label>
+
+    <div id="customMatrixUploadBox" style="display: none; margin-top: 10px; padding: 10px; background: #fff; border: 1px dashed #64748b; border-radius: 6px;">
+      <input type="file" id="customMatrixFile" accept=".docx,.doc,.txt,.xlsx" onchange="readCustomMatrixFile(event)">
+      <div id="statusCustomMatrix" style="font-size: 13px; color: #475569; margin-top: 6px;">Chưa chọn file nào.</div>
+    </div>
+  </div>
     <div class="grid-2" style="align-items:end;">
       <div>
         <label for="numExams">Số lượng đề kiểm tra cần tạo</label>
