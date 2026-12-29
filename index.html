@@ -415,15 +415,35 @@
     document.getElementById("donate-modal").style.display = "flex";
   }
 
-  async function callAI(prompt, useWebSearch = false) {
-    const res = await fetch("/api/generate-exam", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt, useWebSearch })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Không gọi được AI");
-   return (data.result || "").replace(/\$/g, "");
+    async function callAI(prompt, useWebSearch = false) {
+    const maxRetries = 3;
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      const res = await fetch("/api/generate-exam", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, useWebSearch })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        return (data.result || "").replace(/\$/g, "");
+      }
+
+      const errMsg = data.error || "Không gọi được AI";
+      const isOverloaded =
+        res.status === 503 ||
+        res.status === 429 ||
+        /high demand|overloaded|try again later|temporarily/i.test(errMsg);
+
+      if (isOverloaded && attempt < maxRetries) {
+        await new Promise((r) => setTimeout(r, attempt * 2500));
+        continue;
+      }
+
+      if (isOverloaded) {
+        throw new Error("Hệ thống AI đang quá tải tạm thời. Thầy/cô vui lòng chờ vài giây rồi bấm lại nhé!");
+      }
+      throw new Error(errMsg);
+    }
   }
 
   async function generateMatrixAndSpec() {
