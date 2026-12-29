@@ -616,10 +616,35 @@ Yêu cầu trình bày: Chỉ trả về mã HTML sạch (dùng <h2>, <h3>, <tab
 `;
 
     try {
-      const html = await callAI(prompt, useWebSearch);
-      document.getElementById("examResult").innerHTML = html.replace(/```html|```/g, "").trim();
-      status.textContent = `✅ Đã tạo xong ${numExams} đề kiểm tra kèm đáp án từng đề! Thầy/cô có thể bấm Xuất file Word.`;
-      showStatusBanner("done", `✅ Đã tạo xong ${numExams} đề kiểm tra!`);
+          let allExamsHTML = "";
+    const total = parseInt(numExams, 10) || 1;
+
+    for (let i = 1; i <= total; i++) {
+      status.textContent = `⏳ Đang tạo Đề kiểm tra số ${i}/${total} kèm Đáp án & Biểu điểm...`;
+      showStatusBanner("loading", `⏳ Đang tạo Đề số ${i}/${total}...`);
+
+      const singlePrompt = `Dựa chính xác vào Ma trận & Bản đặc tả dưới đây:
+${matrixHTML}
+
+Nhiệm vụ: CHỈ SOẠN DUY NHẤT **ĐỀ KIỂM TRA SỐ ${i}** (Môn: ${subject}, ${grade}, Bộ sách: ${textbook}) kèm **ĐÁP ÁN & BIỂU ĐIỂM** của Đề số ${i}.
+Yêu cầu:
+- Bắt đầu ngay bằng thẻ <h2>ĐỀ KIỂM TRA SỐ ${i}</h2>. KHÔNG viết nháp tiếng Anh, KHÔNG dùng markdown \`\`\`html, KHÔNG giải thích ngoài lề.
+- Đảm bảo đúng số câu, đúng mức độ (Biết/Hiểu/Vận dụng) như Ma trận.
+- Trình bày sạch sẽ bằng HTML (<h2>, <h3>, <p>, <table>, <b>, <br>). Dùng <sup>, <sub> cho chỉ số hóa học/lũy thừa, tuyệt đối không dùng ký hiệu $.
+- Ghi đầy đủ cả 4 phương án A, B, C, D cho mỗi câu trắc nghiệm.`;
+
+      let oneExam = await callAI(singlePrompt, useWebSearch);
+      oneExam = oneExam.replace(/```html|```/g, "").trim();
+      const startIdx = oneExam.indexOf("<h2");
+      if (startIdx > 0) oneExam = oneExam.slice(startIdx);
+
+      allExamsHTML += (i > 1 ? `<br style="page-break-before: always;">` : "") + oneExam;
+    }
+
+    document.getElementById("examResult").innerHTML = allExamsHTML;
+    status.textContent = `✅ Đã tạo xong ${total} đề kiểm tra kèm đáp án từng đề! Thầy/cô có thể bấm Xuất file Word.`;
+    showStatusBanner("done", `✅ Đã tạo xong ${total} đề kiểm tra!`);
+
     } catch (err) {
       status.textContent = "Lỗi: " + err.message;
       showStatusBanner("error", "Có lỗi xảy ra: " + err.message);
