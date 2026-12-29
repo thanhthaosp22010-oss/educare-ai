@@ -26,19 +26,40 @@ module.exports = async function (req, res) {
      //payload.tools = [{ google_search: {} }];
     }
 
-   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`;
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
+    const models = [
+      "gemini-flash-latest",
+      "gemini-2.5-flash",
+      "gemini-2.5-flash-lite"
+    ];
 
-    const data = await response.json();
-    if (!response.ok) {
-      return res.status(response.status).json({
-        error: data?.error?.message || "Lỗi khi gọi Gemini API"
+    let data = null;
+    let lastError = "Lỗi khi gọi Gemini API";
+
+    for (const model of models) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
       });
+
+      data = await response.json();
+
+      if (response.ok) {
+        break;
+      }
+
+      lastError = data?.error?.message || lastError;
+
+      if (response.status !== 503 && response.status !== 429) {
+        return res.status(response.status).json({ error: lastError });
+      }
     }
+
+    if (!data?.candidates) {
+      return res.status(503).json({ error: lastError });
+    }
+
 
     const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
     return res.status(200).json({ result: text });
