@@ -77,6 +77,10 @@
     #user-bar { position: fixed; bottom: 58px; right: 14px; z-index: 9999; background: #fff; border: 1px solid #e2e8f0; border-radius: 999px; padding: 6px 10px 6px 14px; display: none; align-items: center; gap: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.12); font-size: 12.5px; }
     #donate-modal { display: none; position: fixed; inset: 0; z-index: 100000; background: rgba(15,23,42,0.6); align-items: center; justify-content: center; padding: 16px; }
   </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  </script>
 </head>
 <body>
 
@@ -124,19 +128,19 @@
       <div class="file-box">
         <button type="button" class="btn-clear-file" id="clear-khgd" title="Xóa file này" onclick="clearUploadedFile('khgd', 'fileKHGD')">×</button>
         <strong>1. Kế hoạch giáo dục / PPCT</strong> (.docx, .xlsx, .txt)
-        <input type="file" id="fileKHGD" accept=".docx,.xlsx,.xls,.csv,.txt" onchange="readUploadedFile(event, 'khgd')" />
+        <input type="file" id="fileKHGD" accept=".docx,.xlsx,.xls,.csv,.txt,.pdf" onchange="readUploadedFile(event, 'khgd')" />
         <div class="file-status" id="status-khgd">Chưa chọn file</div>
       </div>
       <div class="file-box">
         <button type="button" class="btn-clear-file" id="clear-matrix" title="Xóa file này" onclick="clearUploadedFile('matrix', 'fileMatrix')">×</button>
         <strong>2. Mẫu Ma trận của môn</strong> (.docx, .xlsx, .txt)
-        <input type="file" id="fileMatrix" accept=".docx,.xlsx,.xls,.csv,.txt" onchange="readUploadedFile(event, 'matrix')" />
+        <input type="file" id="fileMatrix" accept=".docx,.xlsx,.xls,.csv,.txt,.pdf" onchange="readUploadedFile(event, 'matrix')" />
         <div class="file-status" id="status-matrix">Chưa chọn file</div>
       </div>
       <div class="file-box">
         <button type="button" class="btn-clear-file" id="clear-spec" title="Xóa file này" onclick="clearUploadedFile('spec', 'fileSpec')">×</button>
-        <strong>3. Mẫu Bản đặc tả của môn</strong> (.docx, .xlsx, .txt)
-        <input type="file" id="fileSpec" accept=".docx,.xlsx,.xls,.csv,.txt" onchange="readUploadedFile(event, 'spec')" />
+        <strong>3. Mẫu Bản đặc tả của môn</strong> (.docx,.xlsx,.xls,.csv,.txt,.pdf)
+        <input type="file" id="fileSpec" accept=".docx,.xlsx,.xls,.csv,.txt,.pdf" onchange="readUploadedFile(event, 'spec')" />
         <div class="file-status" id="status-spec">Chưa chọn file</div>
       </div>
     </div>
@@ -328,6 +332,17 @@
         const buf = await file.arrayBuffer();
         const wb = XLSX.read(new Uint8Array(buf), { type: "array" });
         text = wb.SheetNames.map(name => `--- Sheet: ${name} ---\n` + XLSX.utils.sheet_to_csv(wb.Sheets[name])).join("\n");
+                } else if (ext === "pdf") {
+          const buf = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+          let fullText = "";
+          for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+            const page = await pdf.getPage(pageNum);
+            const textContent = await page.getTextContent();
+            const pageText = textContent.items.map(item => item.str).join(" ");
+            fullText += `\n--- Trang ${pageNum} ---\n` + pageText;
+          }
+          text = fullText.trim();
       } else {
         text = await file.text();
       }
