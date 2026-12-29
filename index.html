@@ -494,10 +494,38 @@ Dùng một <table border="0" style="width: 100%; border: none; text-align: cent
 `;
 
     try {
-      const html = await callAI(prompt, useWebSearch);
-      document.getElementById("matrixResult").innerHTML = html.replace(/```html|```/g, "").trim();
-      status.textContent = "✅ Đã tạo xong Ma trận & Bản đặc tả! Thầy/cô kiểm tra lại, sau đó chuyển sang Bước 2 để tạo bộ đề.";
-      showStatusBanner("done", "✅ Đã tạo xong Ma trận & Bản đặc tả!");
+          // BƯỚC 1A: Tạo riêng PHẦN I - MA TRẬN (19 cột)
+    status.textContent = "⏳ Đang tạo Phần I: Ma trận đề kiểm tra (1/2)...";
+    showStatusBanner("loading", "⏳ Đang tạo Phần I: Ma trận đề kiểm tra (1/2)...");
+    const promptMatrix = prompt + `
+CHỈ XUẤT PHẦN I: MA TRẬN ĐỀ KIỂM TRA (Bảng 19 cột đầy đủ từ đầu đến hết các dòng tổng kết: Tổng số câu, Tổng số điểm, Tỉ lệ %, Tổng điểm theo hình thức).
+Tiêu đề BẮT BUỘC ghi rõ đầy đủ:
+<h3>I. MA TRẬN ĐỀ KIỂM TRA ${scope.toUpperCase()} - MÔN ${subject.toUpperCase()} ${grade.toUpperCase()}</h3>
+CHƯA xuất Phần II (Bản đặc tả) và CHƯA xuất khung chữ ký.`;
+
+    let matrixPart = await callAI(promptMatrix, useWebSearch);
+    matrixPart = matrixPart.replace(/```html|```/g, "").trim();
+
+    // BƯỚC 1B: Tạo riêng PHẦN II - BẢN ĐẶC TẢ (18 cột) + KHUNG CHỮ KÝ
+    status.textContent = "⏳ Đang tạo Phần II: Bản đặc tả & Khung chữ ký (2/2)...";
+    showStatusBanner("loading", "⏳ Đang tạo Phần II: Bản đặc tả & Khung chữ ký (2/2)...");
+    const promptSpec = `Dưới đây là Phần I (Ma trận đề kiểm tra) vừa lập:
+${matrixPart}
+
+Dựa chính xác vào Ma trận trên, CHỈ XUẤT:
+1. PHẦN II: BẢN ĐẶC TẢ ĐỀ KIỂM TRA (Bảng 18 cột, có cột Tổng số câu/điểm chạy suốt từ đầu đến cuối bảng, đủ 3 dòng Biết/Hiểu/Vận dụng cho từng đơn vị kiến thức và 4 dòng tổng kết cuối bảng).
+Tiêu đề BẮT BUỘC ghi rõ đầy đủ:
+<h3>II. BẢN ĐẶC TẢ ĐỀ KIỂM TRA ${scope.toUpperCase()} - MÔN ${subject.toUpperCase()} ${grade.toUpperCase()}</h3>
+2. KHUNG CHỮ KÝ CUỐI TRANG (3 cột: GIÁO VIÊN RA ĐỀ - Phạm Thanh Thảo, HIỆU TRƯỞNG, DUYỆT CỦA TỔ CHUYÊN MÔN).
+
+Yêu cầu: Chỉ trả về mã HTML sạch (<table border="1">, <h3>, ...). KHÔNG dùng markdown \`\`\`html, KHÔNG lặp lại Phần I, KHÔNG giải thích ngoài lề, KHÔNG ghi style="" trong từng ô <td>/<th>.`;
+
+    let specPart = await callAI(promptSpec, false);
+    specPart = specPart.replace(/```html|```/g, "").trim();
+
+    document.getElementById("matrixResult").innerHTML = matrixPart + "<br><br>" + specPart;
+    status.textContent = "✅ Đã tạo xong Ma trận & Bản đặc tả! Thầy/cô kiểm tra lại, sau đó chuyển sang Bước 2 để tạo bộ đề.";
+    showStatusBanner("done", "✅ Đã tạo xong Ma trận & Bản đặc tả!");
     } catch (err) {
       status.textContent = "Lỗi: " + err.message;
       showStatusBanner("error", "Có lỗi xảy ra: " + err.message);
