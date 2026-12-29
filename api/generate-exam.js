@@ -17,7 +17,7 @@ module.exports = async function (req, res) {
     const payload = {
       contents: [{ parts: [{ text: prompt }] }],
       generationConfig: {
-        temperature: 0.3,
+        temperature: 0.2,
         maxOutputTokens: 8192
       }
     };
