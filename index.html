@@ -380,7 +380,7 @@
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Không gọi được AI");
-    return data.result;
+   return (data.result || "").replace(/\$/g, "");
   }
 
   async function generateMatrixAndSpec() {
@@ -494,9 +494,41 @@ Dùng một <table border="0" style="width: 100%; border: none; text-align: cent
       btn.innerHTML = originalBtnHTML;
     }
   }
+let customMatrixText = "";
+
+function toggleCustomMatrixUpload() {
+  const mode = document.querySelector('input[name="matrixSource"]:checked')?.value;
+  const box = document.getElementById("customMatrixUploadBox");
+  if (box) box.style.display = (mode === "upload") ? "block" : "none";
+}
+
+async function readCustomMatrixFile(event) {
+  const file = event.target.files?.[0];
+  const statusEl = document.getElementById("statusCustomMatrix");
+  if (!file) {
+    customMatrixText = "";
+    if (statusEl) statusEl.textContent = "Chưa chọn file nào.";
+    return;
+  }
+  try {
+    if (file.name.toLowerCase().endsWith(".docx") && typeof mammoth !== "undefined") {
+      const buf = await file.arrayBuffer();
+      const res = await mammoth.extractRawText({ arrayBuffer: buf });
+      customMatrixText = res.value || "";
+    } else {
+      customMatrixText = await file.text();
+    }
+    if (statusEl) statusEl.textContent = `Đã đọc file: ${file.name} (${customMatrixText.length} ký tự)`;
+  } catch (err) {
+    if (statusEl) statusEl.textContent = "Lỗi đọc file: " + err.message;
+  }
+}
 
   async function generateExamsFromSpec() {
-    const matrixHTML = document.getElementById("matrixResult").innerText.trim();
+     const matrixSourceMode = document.querySelector('input[name="matrixSource"]:checked')?.value || "ai";
+  const matrixHTML = (matrixSourceMode === "upload")
+    ? customMatrixText.trim()
+    : (document.getElementById("matrixResult")?.innerText || "").trim();
     const numExams = document.getElementById("numExams").value;
     const subject = document.getElementById("subjectInput").value.trim();
     const grade = document.getElementById("gradeInput").value;
@@ -504,9 +536,13 @@ Dùng một <table border="0" style="width: 100%; border: none; text-align: cent
     const useWebSearch = !uploadedText.sgk;
     const status = document.getElementById("examStatus");
 
-    if (matrixHTML.length < 100) {
-      return alert("Vui lòng thực hiện Bước 1 (tạo Ma trận & Bản đặc tả) trước!");
-    }
+      if (matrixHTML.length < 100) {
+    return alert(
+      matrixSourceMode === "upload"
+        ? "Vui lòng tải lên file Ma trận & Bản đặc tả đã chỉnh sửa!"
+        : "Vui lòng thực hiện Bước 1 (tạo Ma trận & Bản đặc tả) trước!"
+    );
+  }
 
     const allowed = await window.checkAndConsumeQuota();
     if (!allowed) return;
