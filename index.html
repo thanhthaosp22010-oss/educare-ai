@@ -433,27 +433,44 @@ ${uploadedText.spec || "(Không có file)"}
 [TÀI LIỆU 4 - SÁCH GIÁO KHOA (${textbook})]:
 ${uploadedText.sgk ? uploadedText.sgk : "(Giáo viên không tải file SGK — hãy tự tìm kiếm, tra cứu nội dung bài học chuẩn theo bộ SGK " + textbook + " trên mạng để bám sát kiến thức và yêu cầu cần đạt.)"}
 
-YÊU CẦU TRÌNH BÀY (BẮT BUỘC):
-Chỉ trả về mã HTML sạch (dùng <h3>, <table>, <thead>, <tbody>, <tr>, <th>, <td>, <br>, <b>; KHÔNG dùng markdown \`\`\`html, KHÔNG giải thích ngoài lề). Mọi thẻ <table> dùng border="1" style="border-collapse: collapse; width: 100%; font-family: 'Times New Roman', serif; font-size: 11pt;" với đúng 2 phần và khung chữ ký như sau:
+[YÊU CẦU RIÊNG CỦA GIÁO VIÊN CHO MÔN HỌC NÀY]:
+${(document.getElementById("customSubjectNote")?.value || "").trim() || "(Không có yêu cầu riêng thêm – thực hiện theo cấu trúc chuẩn bên dưới.)"}
+
+QUY TẮC NHẬN DIỆN BẢNG MẪU & CƠ CẤU ĐIỂM (BẮT BUỘC TUÂN THỦ TUYỆT ĐỐI):
+1. NHẬN DIỆN BẢNG MẪU:
+   - Nếu giáo viên có tải file [TÀI LIỆU 2 - MẪU MA TRẬN] hoặc [TÀI LIỆU 3 - MẪU BẢN ĐẶC TẢ], phải ĐỌC KỸ số cột, tên cột, cách gộp ô, cách đánh số câu (C1, C2, 1/4, 2/3...) và cách phân bổ bài học trong bảng mẫu để giữ đúng tinh thần và cấu trúc đó.
+2. CƠ CẤU CÂU HỎI & ĐIỂM SỐ CỐ ĐỊNH (TỔNG PHẢI = 10,0 ĐIỂM, TUYỆT ĐỐI KHÔNG NHẦM):
+   - TNKQ Nhiều lựa chọn: BẮT BUỘC ĐÚNG 12 câu x 0,25đ = 3,0 điểm (30%).
+   - TNKQ "Đúng – Sai": BẮT BUỘC ĐÚNG 2 câu; mỗi câu gồm 4 ý (a, b, c, d), mỗi ý 0,25đ = 2,0 điểm (20%). Nếu chia ý vào các bài khác nhau thì ghi rõ phân số (ví dụ: 1/4, 2/4).
+   - TNKQ Trả lời ngắn: BẮT BUỘC ĐÚNG 4 câu x 0,5đ = 2,0 điểm (20%).
+   - Tự luận: Tổng 3,0 điểm (30%), thường gồm 2 câu (chia ý a, b nếu cần).
+   - Nếu là Đề kiểm tra cuối học kỳ: Nửa đầu học kỳ (trước giữa kỳ) = 25% (2,5 điểm); nửa sau học kỳ (từ sau giữa kỳ đến cuối kỳ) = 75% (7,5 điểm).
+   - Kiểm tra chéo trước khi xuất: Đếm lại tổng số câu ở TẤT CẢ các ô nội dung PHẢI khớp 100% với hàng Tổng (12 câu NLC, 2 câu Đ/S, 4 câu TLN, 2 câu TL); tổng điểm các cột Biết + Hiểu + Vận dụng PHẢI = 10,0 điểm.
+3. ƯU TIÊN YÊU CẦU RIÊNG:
+   - Đọc kỹ mục [YÊU CẦU RIÊNG CỦA GIÁO VIÊN CHO MÔN HỌC NÀY] ở trên và áp dụng chính xác cho nội dung, phân bổ câu hỏi, đặc thù môn học.
+
+YÊU CẦU TRÌNH BÀY HTML (BẮT BUỘC):
+Chỉ trả về mã HTML sạch (dùng <h3>, <table>, <thead>, <tbody>, <tr>, <th>, <td>, <br>, <b>; KHÔNG dùng markdown \`\`\`html, KHÔNG giải thích ngoài lề). Mọi thẻ <table> dùng border="1" style="border-collapse: collapse; width: 100%; font-family: 'Times New Roman', serif; font-size: 11pt;":
 
 1. PHẦN I: MA TRẬN ĐỀ KIỂM TRA (Bảng 19 cột)
 - Tiêu đề <h3>I. MA TRẬN ĐỀ KIỂM TRA</h3>
-- Cấu trúc 4 dòng <thead> gộp ô chính xác bằng rowspan và colspan:
+- 4 dòng <thead> gộp ô bằng rowspan và colspan:
   + Dòng 1: <th rowspan="4">TT</th><th rowspan="4">Chủ đề/Chương</th><th rowspan="4">Nội dung/đơn vị kiến thức</th><th colspan="12">Mức độ đánh giá</th><th colspan="3" rowspan="3">Tổng (điểm)</th><th rowspan="4">Tỉ lệ % điểm</th>
   + Dòng 2: <th colspan="9">TNKQ</th><th colspan="3" rowspan="2">Tự luận</th>
   + Dòng 3: <th colspan="3">Nhiều lựa chọn</th><th colspan="3">“Đúng – Sai”</th><th colspan="3">Trả lời ngắn</th>
   + Dòng 4: <th>Biết</th><th>Hiểu</th><th>Vận dụng</th> (lặp lại đủ 5 lần cho 4 hình thức và cột Tổng điểm = 15 cột)
-- Các ô nội dung đánh số câu kèm ký hiệu câu hỏi, ví dụ: 1<br>C1 hoặc 1/4<br>C13.
-- Nếu cùng 1 Chủ đề/Chương có nhiều Nội dung, dùng rowspan để gộp cột TT và Chủ đề/Chương.
+- Các ô nội dung đánh số câu kèm ký hiệu câu hỏi (ví dụ: 1<br>C1 hoặc 1/4<br>C13).
+- Nếu cùng 1 Chủ đề/Chương có nhiều Nội dung, dùng rowspan gộp cột TT và Chủ đề/Chương.
 - Cuối <tbody> có đủ 4 dòng tổng kết: "Tổng số câu", "Tổng số điểm", "Tỉ lệ %", "Tổng điểm theo hình thức" (gộp cột bằng colspan="3" đúng chuẩn).
 
-2. PHẦN II: BẢN ĐẶC TẢ ĐỀ KIỂM TRA (Bảng 17 cột)
+2. PHẦN II: BẢN ĐẶC TẢ ĐỀ KIỂM TRA (Bảng 18 cột – CÓ CỘT TỔNG CHẠY TỪ ĐẦU ĐẾN CUỐI BẢNG)
 - Tiêu đề <h3>II. BẢN ĐẶC TẢ ĐỀ KIỂM TRA</h3>
-- Cấu trúc 4 dòng <thead>:
-  + Dòng 1: <th rowspan="4">TT</th><th rowspan="4">Chủ đề/Chương</th><th rowspan="4">Nội dung/đơn vị kiến thức</th><th rowspan="4">Mức độ</th><th rowspan="4">Yêu cầu cần đạt</th><th colspan="12">Số câu hỏi ở các mức độ đánh giá</th>
+- 4 dòng <thead> gộp ô chính xác:
+  + Dòng 1: <th rowspan="4">TT</th><th rowspan="4">Chủ đề/Chương</th><th rowspan="4">Nội dung/đơn vị kiến thức</th><th rowspan="4">Mức độ</th><th rowspan="4">Yêu cầu cần đạt</th><th colspan="12">Số câu hỏi ở các mức độ đánh giá</th><th rowspan="4">Tổng (số câu/điểm)</th>
   + Dòng 2: <th colspan="9">TNKQ</th><th colspan="3" rowspan="2">Tự luận</th>
   + Dòng 3: <th colspan="3">Nhiều lựa chọn</th><th colspan="3">“Đúng – Sai”</th><th colspan="3">Trả lời ngắn</th>
   + Dòng 4: <th>Biết</th><th>Hiểu</th><th>VD</th> (lặp lại đủ 4 lần = 12 cột)
+- Ở TẤT CẢ các dòng nội dung và các dòng tổng kết ở cuối bảng, BẮT BUỘC phải có cột cuối cùng là cột Tổng chạy xuyên suốt từ đầu bảng đến cuối bảng (ghi số câu/điểm tương ứng của từng hàng, và ở dòng cuối cùng tổng cộng là 10,0 điểm / 100%).
 - Mỗi đơn vị kiến thức gồm 3 dòng: "Nhận biết", "Thông hiểu", "Vận dụng" (gộp 3 cột đầu bằng rowspan="3").
 - Cuối bảng có đủ 4 dòng tổng kết: "Số câu", "Tổng số câu", "Tổng số điểm", "Tỉ lệ %" (5 cột đầu gộp bằng colspan="5").
 
