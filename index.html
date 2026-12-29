@@ -509,19 +509,23 @@ CHƯA xuất Phần II (Bản đặc tả) và CHƯA xuất khung chữ ký.`;
     // BƯỚC 1B: Tạo riêng PHẦN II - BẢN ĐẶC TẢ (18 cột) + KHUNG CHỮ KÝ
     status.textContent = "⏳ Đang tạo Phần II: Bản đặc tả & Khung chữ ký (2/2)...";
     showStatusBanner("loading", "⏳ Đang tạo Phần II: Bản đặc tả & Khung chữ ký (2/2)...");
-    const promptSpec = `Dưới đây là Phần I (Ma trận đề kiểm tra) vừa lập:
+        const promptSpec = `Dưới đây là Phần I (Ma trận đề kiểm tra) vừa lập:
 ${matrixPart}
 
-Dựa chính xác vào Ma trận trên, CHỈ XUẤT:
-1. PHẦN II: BẢN ĐẶC TẢ ĐỀ KIỂM TRA (Bảng 18 cột, có cột Tổng số câu/điểm chạy suốt từ đầu đến cuối bảng, đủ 3 dòng Biết/Hiểu/Vận dụng cho từng đơn vị kiến thức và 4 dòng tổng kết cuối bảng).
-Tiêu đề BẮT BUỘC ghi rõ đầy đủ:
-<h3>II. BẢN ĐẶC TẢ ĐỀ KIỂM TRA ${scope.toUpperCase()} - MÔN ${subject.toUpperCase()} ${grade.toUpperCase()}</h3>
-2. KHUNG CHỮ KÝ CUỐI TRANG (3 cột: GIÁO VIÊN RA ĐỀ - Phạm Thanh Thảo, HIỆU TRƯỞNG, DUYỆT CỦA TỔ CHUYÊN MÔN).
+BẮT ĐẦU NGAY BẰNG THẺ <h3>II. BẢN ĐẶC TẢ ĐỀ KIỂM TRA ${scope.toUpperCase()} - MÔN ${subject.toUpperCase()} ${grade.toUpperCase()}</h3>
+TUYỆT ĐỐI KHÔNG viết nháp, KHÔNG suy luận bằng tiếng Anh, KHÔNG giải thích gì cả, KHÔNG dùng markdown \`\`\`html. Chỉ trả về mã HTML sạch bắt đầu ngay từ <h3> và kết thúc ở </table>.
 
-Yêu cầu: Chỉ trả về mã HTML sạch (<table border="1">, <h3>, ...). KHÔNG dùng markdown \`\`\`html, KHÔNG lặp lại Phần I, KHÔNG giải thích ngoài lề, KHÔNG ghi style="" trong từng ô <td>/<th>.`;
+Nhiệm vụ: Xuất ĐỦ 2 phần:
+1. Bảng Bản đặc tả 18 cột (<table border="1">) bám sát từng dòng của Ma trận trên, có cột Tổng số câu/điểm chạy suốt từ đầu đến cuối bảng, đủ 3 mức Biết/Hiểu/Vận dụng cho từng đơn vị kiến thức và 4 dòng tổng kết cuối bảng (Tổng số câu, Tổng số điểm, Tỉ lệ %, Tổng điểm theo hình thức).
+2. Khung chữ ký 3 cột không viền (<table border="0" style="width:100%; text-align:center; margin-top:20px;">):
+   - Cột 1: <b>GIÁO VIÊN RA ĐỀ</b><br><br><br><br><b>Phạm Thanh Thảo</b>
+   - Cột 2: <b>HIỆU TRƯỞNG</b><br>(Ký ghi rõ họ và tên)
+   - Cột 3: <b>DUYỆT CỦA TỔ CHUYÊN MÔN</b><br>(Ký ghi rõ họ và tên)`;
 
     let specPart = await callAI(promptSpec, false);
     specPart = specPart.replace(/```html|```/g, "").trim();
+    const startIdx = specPart.indexOf("<h3");
+    if (startIdx > 0) specPart = specPart.slice(startIdx);
 
     document.getElementById("matrixResult").innerHTML = matrixPart + "<br><br>" + specPart;
     status.textContent = "✅ Đã tạo xong Ma trận & Bản đặc tả! Thầy/cô kiểm tra lại, sau đó chuyển sang Bước 2 để tạo bộ đề.";
