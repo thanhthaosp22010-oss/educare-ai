@@ -23,7 +23,7 @@ module.exports = async function (req, res) {
     };
 
     if (useWebSearch) {
-      payload.tools = [{ google_search: {} }];
+     //payload.tools = [{ google_search: {} }];
     }
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`;
