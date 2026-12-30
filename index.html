@@ -200,6 +200,15 @@
       <div id="statusCustomMatrix" style="font-size: 13px; color: #475569; margin-top: 6px;">Chưa chọn file nào.</div>
     </div>
   </div>
+      <!-- Ô nhập yêu cầu bổ sung riêng cho từng môn ở Bước 2 -->
+  <div style="margin: 14px 0;">
+    <label for="examCustomPrompt" style="display:block; font-weight:600; margin-bottom:6px; color:#1e3a8a;">
+      Yêu cầu bổ sung riêng cho môn học (tùy chọn):
+    </label>
+    <textarea id="examCustomPrompt" rows="3"
+      style="width:100%; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:14px; font-family:inherit; resize:vertical;"
+      placeholder="Ví dụ với môn KHTN: Phần trả lời ngắn có đáp án là số cụ thể và không quá 4 ký tự (kể cả dấu trừ hoặc dấu phẩy)."></textarea>
+  </div>
     <div class="grid-2" style="align-items:end;">
       <div>
         <label for="numExams">Số lượng đề kiểm tra cần tạo</label>
@@ -630,6 +639,7 @@ async function readCustomMatrixFile(event) {
     const textbook = document.getElementById("textbookSeries").value;
     const useWebSearch = !uploadedText.sgk;
     const status = document.getElementById("examStatus");
+  const customExamNote = (document.getElementById("examCustomPrompt")?.value || "").trim();
 
       if (matrixHTML.length < 100) {
     return alert(
@@ -682,7 +692,7 @@ Yêu cầu:
 - Bắt đầu ngay bằng thẻ <h2>ĐỀ KIỂM TRA SỐ ${i}</h2>. KHÔNG viết nháp tiếng Anh, KHÔNG dùng markdown \`\`\`html, KHÔNG giải thích ngoài lề.
 - Đảm bảo đúng số câu, đúng mức độ (Biết/Hiểu/Vận dụng) như Ma trận.
 - Trình bày sạch sẽ bằng HTML (<h2>, <h3>, <p>, <table>, <b>, <br>). Dùng <sup>, <sub> cho chỉ số hóa học/lũy thừa, tuyệt đối không dùng ký hiệu $.
-- Ghi đầy đủ cả 4 phương án A, B, C, D cho mỗi câu trắc nghiệm.`;
+- Ghi đầy đủ 4 phương án A, B, C, D cho mỗi câu trắc nghiệm.${customExamNote ? `\n- YÊU CẦU BỔ SUNG BẮT BUỘC CỦA GIÁO VIÊN: ${customExamNote} (Hãy tuân thủ nghiêm ngặt yêu cầu này trong toàn bộ câu hỏi và đáp án.)` : ""}`;
 
       let oneExam = await callAI(singlePrompt, useWebSearch);
       oneExam = oneExam.replace(/```html|```/g, "").trim();
