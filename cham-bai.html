@@ -26,8 +26,13 @@
     .btn-success { background: #16a34a; color: #fff; }
     .btn-warn { background: #d97706; color: #fff; }
     .btn-secondary { background: #475569; color: #fff; }
+    .btn-danger { background: #ef4444; color: #fff; padding: 4px 10px; font-size: 12px; border-radius: 6px; }
+    .btn-danger-outline { background: #fff; color: #dc2626; border: 1px solid #fca5a5; padding: 5px 10px; font-size: 12.5px; border-radius: 6px; margin-top: 6px; }
     button:disabled { opacity: 0.6; cursor: not-allowed; }
-    .status { margin-top: 10px; font-size: 13.5px; color: #1d4ed8; font-weight: 600; }
+    .status { margin-top: 8px; font-size: 13.5px; color: #1d4ed8; font-weight: 600; }
+    .file-list { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .file-chip { display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 10px; font-size: 13px; gap: 10px; }
+    .file-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13.5px; }
     th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; vertical-align: top; }
     th { background: #eff6ff; color: #1e3a8a; }
@@ -57,8 +62,10 @@
         </div>
         <div>
           <label for="examFiles">Tải TẤT CẢ file Word Đề thi & Đáp án (.docx):</label>
-          <input type="file" id="examFiles" accept=".docx" multiple onchange="loadExamFiles(event)" />
+          <input type="file" id="examFiles" accept=".docx" multiple onchange="addExamFiles(event)" />
           <div class="status" id="examFileStatus">Chưa tải file đề/đáp án nào.</div>
+          <div class="file-list" id="examFileList"></div>
+          <button type="button" class="btn-danger-outline" id="btnClearExams" style="display:none;" onclick="clearAllExamFiles()">🗑️ Xóa tất cả file đề</button>
         </div>
       </div>
 
@@ -71,6 +78,7 @@
       <h2>Bước 2: Danh sách học sinh Excel (tải TRƯỚC hoặc SAU khi chấm đều được)</h2>
       <input type="file" id="studentListFile" accept=".xlsx,.xls,.csv" onchange="loadStudentList(event)" />
       <div class="status" id="studentListStatus">Chưa tải danh sách lớp. Hệ thống vẫn chấm bình thường và tự ghép khi thầy/cô tải danh sách lên.</div>
+      <div class="file-list" id="studentListChip"></div>
     </div>
 
     <!-- BƯỚC 3 -->
@@ -87,8 +95,12 @@
         </div>
       </div>
 
-      <label for="studentImages">Chọn ảnh bài làm của học sinh:</label>
-      <input type="file" id="studentImages" accept="image/*" multiple />
+      <label for="studentImages">Chọn ảnh bài làm của học sinh (chọn thêm sẽ tự cộng dồn):</label>
+      <input type="file" id="studentImages" accept="image/*" multiple onchange="addStudentImages(event)" />
+      <div class="status" id="imageFileStatus">Chưa chọn ảnh bài làm nào.</div>
+      <div class="file-list" id="imageFileList"></div>
+      <button type="button" class="btn-danger-outline" id="btnClearImages" style="display:none;" onclick="clearAllStudentImages()">🗑️ Xóa tất cả ảnh đã chọn</button>
+
       <div class="tip">
         <strong>Mẹo chấm nhiều mặt giấy:</strong> Nếu 1 học sinh làm 2–3 mặt giấy, thầy/cô chọn đúng 2–3 ảnh của em đó rồi bấm nút <b>"📄 Chấm gộp thành 1 bài"</b>. Nếu mỗi ảnh là 1 học sinh khác nhau thì bấm <b>"📝 Chấm từng ảnh (1 ảnh = 1 HS)"</b>.
       </div>
@@ -132,8 +144,11 @@
   </div>
 
   <script>
+    let examFilesArr = [];      // [{ name, text }]
     let loadedExamsText = "";
-    let studentRoster = [];
+    let studentRoster = [];     // [{ stt, name, className }]
+    let studentRosterFileName = "";
+    let studentImagesArr = [];  // [File]
     let gradedResults = [];
 
     function normalizeText(s) {
@@ -146,23 +161,79 @@
         .trim();
     }
 
-    async function loadExamFiles(event) {
-      const files = event.target.files;
+    function rebuildExamsText() {
+      loadedExamsText = examFilesArr
+        .map(item => `===== FILE: ${item.name} =====\n${item.text}`)
+        .join("\n\n")
+        .trim();
+    }
+
+    function renderExamFiles() {
+      const list = document.getElementById("examFileList");
+      const status = document.getElementById("examFileStatus");
+      const btnClear = document.getElementById("btnClearExams");
+      if (!examFilesArr.length) {
+        list.innerHTML = "";
+        status.textContent = "Chưa tải file đề/đáp án nào.";
+        btnClear.style.display = "none";
+        return;
+      }
+      status.textContent = `✅ Đang giữ ${examFilesArr.length} file Word (${loadedExamsText.length.toLocaleString()} ký tự).`;
+      btnClear.style.display = "inline-block";
+      list.innerHTML = examFilesArr.map((f, i) => `
+        <div class="file-chip">
+          <span>📄 ${f.name}</span>
+          <button type="button" class="btn-danger" onclick="removeExamFile(${i})">✖ Xóa</button>
+        </div>
+      `).join("");
+    }
+
+    async function addExamFiles(event) {
+      const files = Array.from(event.target.files || []);
       const status = document.getElementById("examFileStatus");
       if (!files.length) return;
       status.textContent = "⏳ Đang đọc các file Word đề thi & đáp án...";
-      let combined = "";
       for (const file of files) {
         try {
           const arrayBuffer = await file.arrayBuffer();
           const result = await mammoth.extractRawText({ arrayBuffer });
-          combined += `\n\n===== FILE: ${file.name} =====\n${result.value}`;
+          examFilesArr.push({ name: file.name, text: result.value });
         } catch (err) {
           console.error(err);
         }
       }
-      loadedExamsText = combined.trim();
-      status.textContent = `✅ Đã đọc xong ${files.length} file Word (${loadedExamsText.length.toLocaleString()} ký tự).`;
+      event.target.value = "";
+      rebuildExamsText();
+      renderExamFiles();
+    }
+
+    function removeExamFile(index) {
+      examFilesArr.splice(index, 1);
+      rebuildExamsText();
+      renderExamFiles();
+    }
+
+    function clearAllExamFiles() {
+      examFilesArr = [];
+      rebuildExamsText();
+      renderExamFiles();
+    }
+
+    function renderStudentListChip() {
+      const chip = document.getElementById("studentListChip");
+      const status = document.getElementById("studentListStatus");
+      if (!studentRoster.length) {
+        chip.innerHTML = "";
+        status.textContent = "Chưa tải danh sách lớp. Hệ thống vẫn chấm bình thường và tự ghép khi thầy/cô tải danh sách lên.";
+        return;
+      }
+      status.textContent = `✅ Đã tải danh sách ${studentRoster.length} học sinh.`;
+      chip.innerHTML = `
+        <div class="file-chip">
+          <span>📊 ${studentRosterFileName || "Danh sách lớp"} (${studentRoster.length} HS)</span>
+          <button type="button" class="btn-danger" onclick="clearStudentList()">✖ Xóa</button>
+        </div>
+      `;
     }
 
     async function loadStudentList(event) {
@@ -182,11 +253,60 @@
           const className = String(r[2] || "").trim();
           if (name) studentRoster.push({ stt: studentRoster.length + 1, name, className });
         }
-        status.textContent = `✅ Đã tải danh sách ${studentRoster.length} học sinh.`;
-        if (gradedResults.length) matchWithStudentList();
+        studentRosterFileName = file.name;
+        event.target.value = "";
+        renderStudentListChip();
+        if (gradedResults.length) renderTable();
       } catch (err) {
         status.textContent = "❌ Không đọc được file Excel danh sách: " + err.message;
       }
+    }
+
+    function clearStudentList() {
+      studentRoster = [];
+      studentRosterFileName = "";
+      document.getElementById("studentListFile").value = "";
+      renderStudentListChip();
+      renderTable();
+    }
+
+    function renderStudentImages() {
+      const list = document.getElementById("imageFileList");
+      const status = document.getElementById("imageFileStatus");
+      const btnClear = document.getElementById("btnClearImages");
+      if (!studentImagesArr.length) {
+        list.innerHTML = "";
+        status.textContent = "Chưa chọn ảnh bài làm nào.";
+        btnClear.style.display = "none";
+        return;
+      }
+      status.textContent = `✅ Đang chọn ${studentImagesArr.length} ảnh bài làm.`;
+      btnClear.style.display = "inline-block";
+      list.innerHTML = studentImagesArr.map((f, i) => `
+        <div class="file-chip">
+          <span>🖼️ ${f.name}</span>
+          <button type="button" class="btn-danger" onclick="removeStudentImage(${i})">✖ Xóa</button>
+        </div>
+      `).join("");
+    }
+
+    function addStudentImages(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      studentImagesArr.push(...files);
+      event.target.value = "";
+      renderStudentImages();
+    }
+
+    function removeStudentImage(index) {
+      studentImagesArr.splice(index, 1);
+      renderStudentImages();
+    }
+
+    function clearAllStudentImages() {
+      studentImagesArr = [];
+      document.getElementById("studentImages").value = "";
+      renderStudentImages();
     }
 
     function fileToBase64(file) {
@@ -220,7 +340,7 @@
       const examsText = (loadedExamsText + "\n" + extraText).trim();
       const gradingPrompt = document.getElementById("gradingPrompt").value.trim();
       const commentPrompt = document.getElementById("commentPrompt").value.trim();
-      const files = Array.from(document.getElementById("studentImages").files || []);
+      const files = [...studentImagesArr];
       const status = document.getElementById("gradeStatus");
       const btn = document.getElementById("btnGrouped");
       const btnSingle = document.getElementById("btnStart");
@@ -263,7 +383,7 @@
 
         renderTable();
         status.textContent = `✅ Đã chấm gộp xong ${files.length} ảnh cho học sinh: ${data.studentName || "Chưa rõ tên"}!`;
-        document.getElementById("studentImages").value = "";
+        clearAllStudentImages();
       } catch (err) {
         status.textContent = `❌ Lỗi khi chấm gộp: ${err.message}`;
       }
@@ -277,7 +397,7 @@
       const examsText = (loadedExamsText + "\n" + extraText).trim();
       const gradingPrompt = document.getElementById("gradingPrompt").value.trim();
       const commentPrompt = document.getElementById("commentPrompt").value.trim();
-      const files = document.getElementById("studentImages").files;
+      const files = [...studentImagesArr];
       const status = document.getElementById("gradeStatus");
       const btn = document.getElementById("btnStart");
       const btnGrouped = document.getElementById("btnGrouped");
@@ -322,6 +442,7 @@
       status.textContent = `✅ Đã chấm xong ${files.length} bài!`;
       btn.disabled = false;
       btnGrouped.disabled = false;
+      clearAllStudentImages();
       if (studentRoster.length) matchWithStudentList();
     }
 
@@ -499,6 +620,7 @@
       document.getElementById("batchName").value = h.name;
       gradedResults = h.gradedResults || [];
       studentRoster = h.studentRoster || [];
+      renderStudentListChip();
       renderTable();
       alert("✅ Đã tải lại đợt chấm: " + h.name);
     }
