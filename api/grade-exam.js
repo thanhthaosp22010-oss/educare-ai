@@ -8,7 +8,100 @@ module.exports = async function (req, res) {
     return res.status(500).json({ error: "Chưa cấu hình GEMINI_API_KEY trên Vercel!" });
   }
 
+  const models = [
+    "gemini-2.5-flash",
+    "gemini-flash-latest",
+    "gemini-2.5-flash-lite"
+  ];
+
+  async function callGemini(payload) {
+    let rawText = "";
+    let lastError = "";
+    for (const model of models) {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const aiRes = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await aiRes.json();
+        if (!aiRes.ok) {
+          lastError = data?.error?.message || `Lỗi HTTP ${aiRes.status} ở model ${model}`;
+          continue;
+        }
+        rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        if (rawText) return { ok: true, rawText };
+      } catch (e) {
+        lastError = e.message;
+      }
+    }
+    return { ok: false, error: lastError || "Không nhận được phản hồi từ Gemini Vision." };
+  }
+
   try {
+    const body = req.body || {};
+
+    // =========================================================================
+    // CHẾ ĐỘ 1: PHÂN TÍCH XEM ẢNH HIỆN TẠI LÀ BÀI MỚI HAY TRANG TIẾP NỐI
+    // =========================================================================
+    if (body.action === "check-page") {
+      const { prevImage, currImage, studentListHint } = body;
+      if (!currImage || !currImage.base64) {
+        return res.status(400).json({ error: "Thiếu ảnh cần kiểm tra." });
+      }
+
+      if (!prevImage || !prevImage.base64) {
+        return res.status(200).json({ sameStudent: false, studentName: "", reason: "Ảnh đầu tiên" });
+      }
+
+      const checkPrompt = `
+Bạn là giáo viên đang phân loại ảnh bài kiểm tra viết tay của học sinh.
+Dưới đây là 2 ảnh chụp LIÊN TIẾP:
+- Ảnh 1: Trang cuối của học sinh trước đó.
+- Ảnh 2: Ảnh tiếp theo cần kiểm tra.
+${studentListHint ? `Danh sách tên lớp tham khảo: ${studentListHint.slice(0, 2000)}` : ""}
+
+Hãy xác định xem **Ảnh 2** có phải là **mặt sau / trang tiếp theo của CÙNG MỘT HỌC SINH** ở Ảnh 1 hay là **bài làm mới của một học sinh khác**:
+- Chọn "sameStudent": true nếu: Ảnh 2 KHÔNG có tiêu đề bài kiểm tra mới / KHÔNG ghi tên học sinh khác, nội dung câu hỏi/bài làm tiếp nối từ Ảnh 1 (ví dụ Ảnh 1 dừng ở phần trắc nghiệm/câu 3 thì Ảnh 2 làm tiếp câu 4/tự luận), hoặc nét chữ/bút mực/giấy thi khớp với Ảnh 1.
+- Chọn "sameStudent": false nếu: Ảnh 2 có ghi tên học sinh KHÁC rõ ràng, hoặc có tiêu đề "BÀI KIỂM TRA / TRƯỜNG... / HỌ VÀ TÊN..." bắt đầu lại từ câu 1.
+
+CHỈ TRẢ VỀ JSON THUẦN (không bọc \`\`\`json):
+{
+  "sameStudent": true,
+  "studentName": "Tên học sinh đọc được trên Ảnh 2 (nếu có, không có để rỗng)",
+  "reason": "Giải thích ngắn gọn"
+}
+`.trim();
+
+      const payload = {
+        contents: [
+          {
+            parts: [
+              { text: checkPrompt },
+              { inline_data: { mime_type: prevImage.mimeType || "image/jpeg", data: prevImage.base64 } },
+              { inline_data: { mime_type: currImage.mimeType || "image/jpeg", data: currImage.base64 } }
+            ]
+          }
+        ],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 512 }
+      };
+
+      const result = await callGemini(payload);
+      if (!result.ok) {
+        return res.status(200).json({ sameStudent: false, studentName: "", reason: "Lỗi phân tích, tách riêng cho an toàn" });
+      }
+      try {
+        const parsed = JSON.parse(result.rawText.replace(/```json|```/g, "").trim());
+        return res.status(200).json(parsed);
+      } catch {
+        return res.status(200).json({ sameStudent: false, studentName: "", reason: "Không đọc được JSON phân loại" });
+      }
+    }
+
+    // =========================================================================
+    // CHẾ ĐỘ 2: CHẤM BÀI (1 ẢNH HOẶC NHIỀU ẢNH ĐÃ GOM CỦA CÙNG 1 HỌC SINH)
+    // =========================================================================
     const {
       examsText,
       images,
@@ -20,7 +113,7 @@ module.exports = async function (req, res) {
       commentPrompt,
       step4Prompt,
       studentListHint
-    } = req.body || {};
+    } = body;
 
     const imageList = Array.isArray(images) && images.length
       ? images
@@ -31,7 +124,7 @@ module.exports = async function (req, res) {
     }
 
     const multiPageNote = imageList.length > 1
-      ? `\n[QUAN TRỌNG - BÀI LÀM GỒM NHIỀU ẢNH / NHIỀU MẶT GIẤY]\nToàn bộ ${imageList.length} ảnh đính kèm dưới đây là các trang hoặc mặt giấy KHÁC NHAU của CÙNG MỘT HỌC SINH (mặt sau có thể không ghi lại tên). Hãy đọc nối tiếp tất cả ${imageList.length} ảnh, tổng hợp toàn bộ bài làm rồi CHẤM CHUNG 1 ĐIỂM TỔNG DUY NHẤT và 1 lời nhận xét chung.\n`
+      ? `\n[QUAN TRỌNG - BÀI LÀM GỒM ${imageList.length} ẢNH / NHIỀU MẶT GIẤY]\nToàn bộ ${imageList.length} ảnh đính kèm dưới đây là các trang hoặc mặt giấy KHÁC NHAU của CÙNG MỘT HỌC SINH (mặt sau có thể không ghi lại tên). Hãy đọc nối tiếp tất cả ${imageList.length} ảnh, tổng hợp toàn bộ bài làm rồi CHẤM CHUNG 1 ĐIỂM TỔNG DUY NHẤT và 1 lời nhận xét chung.\n`
       : "";
 
     const prompt = `
@@ -98,40 +191,12 @@ CHỈ TRẢ VỀ JSON THUẦN (không bọc trong \`\`\`json), đúng cấu trú
       }
     };
 
-    const models = [
-      "gemini-2.5-flash",
-      "gemini-flash-latest",
-      "gemini-2.5-flash-lite"
-    ];
-
-    let rawText = "";
-    let lastError = "";
-
-    for (const model of models) {
-      try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-        const aiRes = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        const data = await aiRes.json();
-        if (!aiRes.ok) {
-          lastError = data?.error?.message || `Lỗi HTTP ${aiRes.status} ở model ${model}`;
-          continue;
-        }
-        rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-        if (rawText) break;
-      } catch (e) {
-        lastError = e.message;
-      }
+    const result = await callGemini(payload);
+    if (!result.ok) {
+      return res.status(500).json({ error: result.error });
     }
 
-    if (!rawText) {
-      return res.status(500).json({ error: lastError || "Không nhận được phản hồi từ Gemini Vision." });
-    }
-
-    const cleaned = rawText.replace(/```json|```/g, "").trim();
+    const cleaned = result.rawText.replace(/```json|```/g, "").trim();
 
     try {
       const parsed = JSON.parse(cleaned);
@@ -144,9 +209,9 @@ CHỈ TRẢ VỀ JSON THUẦN (không bọc trong \`\`\`json), đúng cấu trú
         totalScore: 0,
         ratingTT22: "",
         needsReview: true,
-        commentTT22: rawText,
+        commentTT22: result.rawText,
         detailSummary: "Không phân tích được JSON chuẩn, xem chi tiết bên dưới.",
-        htmlTable: `<p>${rawText.replace(/\n/g, "<br>")}</p>`
+        htmlTable: `<p>${result.rawText.replace(/\n/g, "<br>")}</p>`
       });
     }
   } catch (err) {
