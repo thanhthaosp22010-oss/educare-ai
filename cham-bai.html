@@ -236,7 +236,7 @@
       `;
     }
 
-    async function loadStudentList(event) {
+        async function loadStudentList(event) {
       const file = event.target.files[0];
       const status = document.getElementById("studentListStatus");
       if (!file) return;
@@ -244,15 +244,69 @@
         const data = await file.arrayBuffer();
         const wb = XLSX.read(data, { type: "array" });
         const sheet = wb.Sheets[wb.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-        studentRoster = [];
-        for (let i = 1; i < rows.length; i++) {
-          const r = rows[i];
-          if (!r || (!r[1] && !r[0])) continue;
-          const name = String(r[1] || r[0] || "").trim();
-          const className = String(r[2] || "").trim();
-          if (name) studentRoster.push({ stt: studentRoster.length + 1, name, className });
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+
+        // 1. Tự tìm dòng tiêu đề (chứa "họ và tên" hoặc "họ tên" hoặc "stt")
+        let headerRowIdx = -1;
+        let sttCol = 0;
+        let nameCol = 1;
+        let classCol = -1;
+
+        for (let i = 0; i < Math.min(rows.length, 20); i++) {
+          const row = rows[i].map(cell => normalizeText(cell));
+          const foundNameIdx = row.findIndex(c => c.includes("ho va ten") || c.includes("ho ten") || c === "ten");
+          const foundSttIdx = row.findIndex(c => c === "stt" || c === "tt");
+          const foundClassIdx = row.findIndex(c => c === "lop");
+
+          if (foundNameIdx !== -1) {
+            headerRowIdx = i;
+            nameCol = foundNameIdx;
+            if (foundSttIdx !== -1) sttCol = foundSttIdx;
+            if (foundClassIdx !== -1) classCol = foundClassIdx;
+            break;
+          }
         }
+
+        studentRoster = [];
+        const startIdx = headerRowIdx !== -1 ? headerRowIdx + 1 : 0;
+
+        for (let i = startIdx; i < rows.length; i++) {
+          const r = rows[i];
+          if (!r || r.length === 0) continue;
+
+          const rawStt = String(r[sttCol] ?? "").trim();
+          const rawName = String(r[nameCol] ?? "").trim();
+          const normName = normalizeText(rawName);
+          const rawClass = classCol !== -1 ? String(r[classCol] ?? "").trim() : "";
+
+          // Bỏ qua nếu không có tên
+          if (!rawName || rawName.length < 2) continue;
+
+          // Bỏ qua các dòng không phải tên học sinh (Tổng cộng, Ghi chú, Chữ ký...)
+          if (
+            normName.includes("tong cong") ||
+            normName.includes("tong so") ||
+            normName.includes("nguoi lap") ||
+            normName.includes("giao vien") ||
+            normName.includes("hieu truong") ||
+            normName.includes("ghi chu") ||
+            normName.includes("ngay ")
+          ) {
+            continue;
+          }
+
+          // Nếu có dòng tiêu đề chuẩn và cột STT có giá trị, chỉ nhận dòng có STT là số
+          if (headerRowIdx !== -1 && rawStt !== "" && !/^\d+$/.test(rawStt)) {
+            continue;
+          }
+
+          studentRoster.push({
+            stt: studentRoster.length + 1,
+            name: rawName,
+            className: rawClass
+          });
+        }
+
         studentRosterFileName = file.name;
         event.target.value = "";
         renderStudentListChip();
@@ -261,6 +315,7 @@
         status.textContent = "❌ Không đọc được file Excel danh sách: " + err.message;
       }
     }
+
 
     function clearStudentList() {
       studentRoster = [];
