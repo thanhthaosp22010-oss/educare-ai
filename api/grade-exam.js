@@ -11,6 +11,7 @@ module.exports = async function (req, res) {
   try {
     const {
       examsText,
+      images,
       imageBase64,
       mimeType,
       gradingPrompt,
@@ -18,14 +19,22 @@ module.exports = async function (req, res) {
       studentListHint
     } = req.body || {};
 
-    if (!examsText || !imageBase64) {
+    const imageList = Array.isArray(images) && images.length
+      ? images
+      : (imageBase64 ? [{ base64: imageBase64, mimeType: mimeType || "image/jpeg" }] : []);
+
+    if (!examsText || !imageList.length) {
       return res.status(400).json({ error: "Thiếu dữ liệu Đề/Đáp án hoặc ảnh bài làm." });
     }
+
+    const multiPageNote = imageList.length > 1
+      ? `\n[QUAN TRỌNG - BÀI LÀM GỒM NHIỀU ẢNH / NHIỀU MẶT GIẤY]\nToàn bộ ${imageList.length} ảnh đính kèm dưới đây là các trang hoặc mặt giấy KHÁC NHAU của CÙNG MỘT HỌC SINH (mặt sau có thể không ghi lại tên). Hãy đọc nối tiếp tất cả ${imageList.length} ảnh, tổng hợp toàn bộ bài làm rồi CHẤM CHUNG 1 ĐIỂM TỔNG DUY NHẤT và 1 lời nhận xét chung.\n`
+      : "";
 
     const prompt = `
 Bạn là giáo viên chấm bài kiểm tra giàu kinh nghiệm tại Việt Nam.
 Hãy đọc RẤT KỸ ảnh chụp bài làm của học sinh (bao gồm cả chữ viết tay, phần khoanh tròn, phần gạch xóa/sửa lại) và đối chiếu chính xác với bộ ĐỀ & ĐÁP ÁN gốc dưới đây.
-
+${multiPageNote}
 [BỘ ĐỀ THI & ĐÁP ÁN GỐC (CÓ THỂ GỒM NHIỀU MÃ ĐỀ)]
 ${examsText.slice(0, 45000)}
 
@@ -65,20 +74,18 @@ CHỈ TRẢ VỀ JSON THUẦN (không bọc trong \`\`\`json), đúng cấu trú
 }
 `.trim();
 
-    const payload = {
-      contents: [
-        {
-          parts: [
-            { text: prompt },
-            {
-              inline_data: {
-                mime_type: mimeType || "image/jpeg",
-                data: imageBase64
-              }
-            }
-          ]
+    const parts = [
+      { text: prompt },
+      ...imageList.map(img => ({
+        inline_data: {
+          mime_type: img.mimeType || "image/jpeg",
+          data: img.base64
         }
-      ],
+      }))
+    ];
+
+    const payload = {
+      contents: [{ parts }],
       generationConfig: {
         temperature: 0.2,
         maxOutputTokens: 8192
