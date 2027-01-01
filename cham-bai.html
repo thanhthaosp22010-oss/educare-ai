@@ -22,6 +22,7 @@
     .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
     button { border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px; }
     .btn-primary { background: #2563eb; color: #fff; }
+    .btn-indigo { background: #4f46e5; color: #fff; }
     .btn-success { background: #16a34a; color: #fff; }
     .btn-warn { background: #d97706; color: #fff; }
     .btn-secondary { background: #475569; color: #fff; }
@@ -34,6 +35,7 @@
     .warn-row { background: #fef9c3; }
     .detail-box { margin-top: 12px; padding: 12px; background: #f8fafc; border-left: 4px solid #2563eb; border-radius: 6px; font-size: 13.5px; }
     .history-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px; margin-top: 8px; gap: 10px; flex-wrap: wrap; }
+    .tip { font-size: 13px; color: #475569; background: #f8fafc; padding: 8px 10px; border-radius: 6px; margin-top: 8px; border: 1px solid #e2e8f0; }
   </style>
 </head>
 <body>
@@ -85,11 +87,15 @@
         </div>
       </div>
 
-      <label for="studentImages">Chọn ảnh bài làm của học sinh (không giới hạn số file):</label>
+      <label for="studentImages">Chọn ảnh bài làm của học sinh:</label>
       <input type="file" id="studentImages" accept="image/*" multiple />
+      <div class="tip">
+        <strong>Mẹo chấm nhiều mặt giấy:</strong> Nếu 1 học sinh làm 2–3 mặt giấy, thầy/cô chọn đúng 2–3 ảnh của em đó rồi bấm nút <b>"📄 Chấm gộp thành 1 bài"</b>. Nếu mỗi ảnh là 1 học sinh khác nhau thì bấm <b>"📝 Chấm từng ảnh (1 ảnh = 1 HS)"</b>.
+      </div>
 
       <div class="btn-row">
-        <button class="btn-primary" id="btnStart" onclick="startGrading()">📝 Bắt đầu chấm toàn bộ ảnh</button>
+        <button class="btn-indigo" id="btnGrouped" onclick="startGradingGrouped()">📄 Chấm gộp thành 1 bài (nhiều mặt giấy)</button>
+        <button class="btn-primary" id="btnStart" onclick="startGrading()">📝 Chấm từng ảnh (1 ảnh = 1 HS)</button>
         <button class="btn-warn" onclick="matchWithStudentList()">🔄 Ghép điểm vào Danh sách lớp</button>
         <button class="btn-success" onclick="exportExcel()">📊 Xuất file Excel (.xlsx)</button>
         <button class="btn-secondary" onclick="saveCurrentBatch()">💾 Lưu kết quả vào Lịch sử</button>
@@ -127,8 +133,8 @@
 
   <script>
     let loadedExamsText = "";
-    let studentRoster = []; // [{stt, name, className}]
-    let gradedResults = []; // kết quả từng ảnh
+    let studentRoster = [];
+    let gradedResults = [];
 
     function normalizeText(s) {
       return String(s || "")
@@ -209,6 +215,63 @@
       }
     }
 
+    async function startGradingGrouped() {
+      const extraText = document.getElementById("extraExamText").value.trim();
+      const examsText = (loadedExamsText + "\n" + extraText).trim();
+      const gradingPrompt = document.getElementById("gradingPrompt").value.trim();
+      const commentPrompt = document.getElementById("commentPrompt").value.trim();
+      const files = Array.from(document.getElementById("studentImages").files || []);
+      const status = document.getElementById("gradeStatus");
+      const btn = document.getElementById("btnGrouped");
+      const btnSingle = document.getElementById("btnStart");
+
+      if (!examsText) return alert("Vui lòng tải ít nhất 1 file Word (.docx) Đề/Đáp án hoặc dán đáp án vào ô trên!");
+      if (!files.length) return alert("Vui lòng chọn các ảnh (mặt trước, mặt sau...) của 1 học sinh!");
+
+      btn.disabled = true;
+      btnSingle.disabled = true;
+      status.textContent = `⏳ Đang đọc và chấm gộp ${files.length} ảnh thành 1 bài...`;
+
+      try {
+        const images = [];
+        for (const f of files) {
+          const base64 = await fileToBase64(f);
+          images.push({ base64, mimeType: f.type || "image/jpeg" });
+        }
+
+        const studentListHint = studentRoster.map(s => s.name).join(", ");
+        const data = await callGradeWithRetry({
+          examsText,
+          images,
+          gradingPrompt,
+          commentPrompt,
+          studentListHint
+        });
+
+        gradedResults.push({
+          fileName: files.map(f => f.name).join(", "),
+          studentName: data.studentName || "Chưa rõ tên",
+          className: data.className || "",
+          examCode: data.examCode || "",
+          totalScore: data.totalScore ?? "",
+          ratingTT22: data.ratingTT22 || "",
+          needsReview: Boolean(data.needsReview),
+          commentTT22: data.commentTT22 || "",
+          detailSummary: data.detailSummary || "",
+          htmlTable: data.htmlTable || ""
+        });
+
+        renderTable();
+        status.textContent = `✅ Đã chấm gộp xong ${files.length} ảnh cho học sinh: ${data.studentName || "Chưa rõ tên"}!`;
+        document.getElementById("studentImages").value = "";
+      } catch (err) {
+        status.textContent = `❌ Lỗi khi chấm gộp: ${err.message}`;
+      }
+
+      btn.disabled = false;
+      btnSingle.disabled = false;
+    }
+
     async function startGrading() {
       const extraText = document.getElementById("extraExamText").value.trim();
       const examsText = (loadedExamsText + "\n" + extraText).trim();
@@ -217,11 +280,13 @@
       const files = document.getElementById("studentImages").files;
       const status = document.getElementById("gradeStatus");
       const btn = document.getElementById("btnStart");
+      const btnGrouped = document.getElementById("btnGrouped");
 
       if (!examsText) return alert("Vui lòng tải ít nhất 1 file Word (.docx) Đề/Đáp án hoặc dán đáp án vào ô trên!");
       if (!files.length) return alert("Vui lòng chọn ảnh bài làm của học sinh!");
 
       btn.disabled = true;
+      btnGrouped.disabled = true;
       const studentListHint = studentRoster.map(s => s.name).join(", ");
 
       for (let i = 0; i < files.length; i++) {
@@ -256,6 +321,7 @@
       }
       status.textContent = `✅ Đã chấm xong ${files.length} bài!`;
       btn.disabled = false;
+      btnGrouped.disabled = false;
       if (studentRoster.length) matchWithStudentList();
     }
 
@@ -319,7 +385,6 @@
         };
       });
 
-      // Các bài chưa khớp tên trong danh sách
       gradedResults.forEach((g, i) => {
         if (!usedIdx.has(i)) {
           rows.push({
