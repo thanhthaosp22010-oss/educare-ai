@@ -14,8 +14,11 @@ module.exports = async function (req, res) {
       images,
       imageBase64,
       mimeType,
+      step1Prompt,
+      step2Prompt,
       gradingPrompt,
       commentPrompt,
+      step4Prompt,
       studentListHint
     } = req.body || {};
 
@@ -38,9 +41,11 @@ ${multiPageNote}
 [BỘ ĐỀ THI & ĐÁP ÁN GỐC (CÓ THỂ GỒM NHIỀU MÃ ĐỀ)]
 ${examsText.slice(0, 45000)}
 
+${step1Prompt ? `[YÊU CẦU RIÊNG BƯỚC 1 - VỀ ĐỀ THI & ĐÁP ÁN]\n${step1Prompt}\n` : ""}
 ${studentListHint ? `[GỢI Ý DANH SÁCH LỚP ĐỂ ĐỐI CHIẾU TÊN ĐỌC TỪ ẢNH]\n${studentListHint.slice(0, 3000)}\n` : ""}
+${step2Prompt ? `[YÊU CẦU RIÊNG BƯỚC 2 - VỀ NHẬN DIỆN & GHÉP TÊN HỌC SINH]\n${step2Prompt}\n` : ""}
 
-[YÊU CẦU CHẤM ĐIỂM BỔ SUNG CỦA GIÁO VIÊN]
+[YÊU CẦU CHẤM ĐIỂM BỔ SUNG CỦA GIÁO VIÊN (BƯỚC 3)]
 ${gradingPrompt || "Chấm kỹ từng câu, đọc rõ phần sửa lại của học sinh."}
 
 [CHUYÊN XỬ LÝ CHỮ VIẾT TAY XẤU, KHÓ ĐỌC & LỖI CHÍNH TẢ]
@@ -59,6 +64,7 @@ ${gradingPrompt || "Chấm kỹ từng câu, đọc rõ phần sửa lại của
 - Đánh giá mức đạt: Tốt (>= 8.0), Khá (6.5 - 7.9), Đạt (5.0 - 6.4), Chưa đạt (< 5.0) — hoặc điều chỉnh nếu biểu điểm khác thang 10.
 - Viết 1 lời nhận xét CÁ NHÂN HÓA riêng cho đúng bài làm này: nêu cụ thể ưu điểm (làm tốt phần/câu nào), hạn chế cụ thể (sai câu nào, lỗi gì) và hướng khắc phục. Tuyệt đối KHÔNG viết chung chung rập khuôn để không học sinh nào giống học sinh nào.
 ${commentPrompt ? `- Yêu cầu riêng về nhận xét của giáo viên: ${commentPrompt}` : ""}
+${step4Prompt ? `- Yêu cầu bổ sung khi trình bày bảng điểm/tóm tắt (Bước 4): ${step4Prompt}` : ""}
 
 CHỈ TRẢ VỀ JSON THUẦN (không bọc trong \`\`\`json), đúng cấu trúc sau:
 {
