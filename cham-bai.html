@@ -14,6 +14,72 @@
     header h1 { margin: 0; font-size: 1.3rem; }
     header a { color: #fff; text-decoration: none; background: rgba(255,255,255,0.2); padding: 7px 14px; border-radius: 8px; font-size: 14px; }
     .container { max-width: 1180px; margin: 18px auto; padding: 0 16px; }
+
+    /* THANH TIẾN TRÌNH THÔNG BÁO TỔNG HỢP */
+    .progress-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+      position: sticky;
+      top: 8px;
+      z-index: 50;
+    }
+    .step-badge {
+      background: #fff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 2px 6px rgba(15,23,42,0.06);
+    }
+    .step-badge.done {
+      background: #f0fdf4;
+      border-color: #22c55e;
+      color: #166534;
+    }
+    .step-badge.working {
+      background: #eff6ff;
+      border-color: #3b82f6;
+      color: #1e40af;
+    }
+    .step-badge .icon { font-size: 18px; }
+    .step-badge .text { display: flex; flex-direction: column; }
+    .step-badge .text b { font-size: 13px; }
+    .step-badge .text span { font-size: 12px; opacity: 0.85; }
+
+    /* THÔNG BÁO NỔI (TOAST) */
+    #toastBox {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+    }
+    .toast {
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 600;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+      border-left: 5px solid #3b82f6;
+      animation: slideIn 0.25s ease;
+    }
+    .toast.success { background: #14532d; border-left-color: #4ade80; }
+    .toast.error { background: #7f1d1d; border-left-color: #f87171; }
+    @keyframes slideIn {
+      from { transform: translateX(30px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
     .card { background: #fff; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 4px rgba(15,23,42,0.08); margin-bottom: 16px; }
     h2 { margin: 0 0 12px; font-size: 1.05rem; color: #1e3a8a; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
     label { display: block; font-weight: 600; margin: 10px 0 6px; font-size: 14px; }
@@ -32,6 +98,17 @@
     .btn-danger-outline { background: #fff; color: #dc2626; border: 1px solid #fca5a5; padding: 5px 10px; font-size: 12.5px; border-radius: 6px; margin-top: 6px; }
     button:disabled { opacity: 0.6; cursor: not-allowed; }
     .status { margin-top: 8px; font-size: 13.5px; color: #1d4ed8; font-weight: 600; }
+    .done-banner {
+      display: none;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #dcfce7;
+      border: 1.5px solid #22c55e;
+      color: #166534;
+      font-weight: 700;
+      font-size: 14px;
+    }
     .file-list { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
     .file-chip { display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 10px; font-size: 13px; gap: 10px; }
     .file-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -46,6 +123,8 @@
   </style>
 </head>
 <body>
+  <div id="toastBox"></div>
+
   <header>
     <div class="inner">
       <h1>CHẤM THI AI – EDUCARE INTELLIGENCE</h1>
@@ -54,6 +133,38 @@
   </header>
 
   <div class="container">
+    <!-- THANH THÔNG BÁO TRẠNG THÁI 4 BƯỚC -->
+    <div class="progress-bar">
+      <div class="step-badge" id="badgeStep1">
+        <div class="icon">📄</div>
+        <div class="text">
+          <b>1. File Đề & Đáp án</b>
+          <span id="badgeStep1Text">Chưa tải file</span>
+        </div>
+      </div>
+      <div class="step-badge" id="badgeStep2">
+        <div class="icon">📋</div>
+        <div class="text">
+          <b>2. Danh sách lớp</b>
+          <span id="badgeStep2Text">Chưa tải (tùy chọn)</span>
+        </div>
+      </div>
+      <div class="step-badge" id="badgeStep3">
+        <div class="icon">🖼️</div>
+        <div class="text">
+          <b>3. Ảnh bài làm</b>
+          <span id="badgeStep3Text">Chưa chọn ảnh</span>
+        </div>
+      </div>
+      <div class="step-badge" id="badgeStep4">
+        <div class="icon">✅</div>
+        <div class="text">
+          <b>4. Kết quả chấm</b>
+          <span id="badgeStep4Text">Chưa bắt đầu chấm</span>
+        </div>
+      </div>
+    </div>
+
     <!-- BƯỚC 1 -->
     <div class="card">
       <h2>Bước 1: Thông tin đợt kiểm tra & Tải bộ Đề + Đáp án (Word .docx)</h2>
@@ -72,7 +183,7 @@
       </div>
 
       <label for="extraExamText">Hoặc dán thêm / chỉnh sửa đáp án nhanh (tùy chọn):</label>
-      <textarea id="extraExamText" rows="2" placeholder="Nếu đã tải file .docx ở trên thì có thể để trống ô này."></textarea>
+      <textarea id="extraExamText" rows="2" placeholder="Nếu đã tải file .docx ở trên thì có thể để trống ô này." oninput="updateBadges()"></textarea>
 
       <div class="chat-box">
         <label for="step1Prompt">💬 Ô chat / Yêu cầu thêm cho Bước 1 (Đề & Đáp án):</label>
@@ -124,6 +235,7 @@
         <button class="btn-secondary" onclick="saveCurrentBatch()">💾 Lưu kết quả vào Lịch sử</button>
       </div>
       <div class="status" id="gradeStatus"></div>
+      <div class="done-banner" id="doneBanner"></div>
     </div>
 
     <!-- BƯỚC 4: BẢNG ĐIỂM -->
@@ -166,6 +278,67 @@
     let studentRosterFileName = "";
     let studentImagesArr = [];
     let gradedResults = [];
+    let isGrading = false;
+
+    function showToast(message, type = "info") {
+      const box = document.getElementById("toastBox");
+      const el = document.createElement("div");
+      el.className = "toast " + type;
+      el.textContent = message;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 4500);
+    }
+
+    function updateBadges() {
+      const b1 = document.getElementById("badgeStep1");
+      const t1 = document.getElementById("badgeStep1Text");
+      const extraText = document.getElementById("extraExamText").value.trim();
+      if (examFilesArr.length > 0 || extraText.length > 0) {
+        b1.className = "step-badge done";
+        t1.textContent = examFilesArr.length > 0
+          ? `✅ Đã tải xong ${examFilesArr.length} file`
+          : "✅ Đã nhập đáp án tay";
+      } else {
+        b1.className = "step-badge";
+        t1.textContent = "Chưa tải file";
+      }
+
+      const b2 = document.getElementById("badgeStep2");
+      const t2 = document.getElementById("badgeStep2Text");
+      if (studentRoster.length > 0) {
+        b2.className = "step-badge done";
+        t2.textContent = `✅ Đã tải ${studentRoster.length} học sinh`;
+      } else {
+        b2.className = "step-badge";
+        t2.textContent = "Chưa tải (tùy chọn)";
+      }
+
+      const b3 = document.getElementById("badgeStep3");
+      const t3 = document.getElementById("badgeStep3Text");
+      if (studentImagesArr.length > 0) {
+        b3.className = "step-badge done";
+        t3.textContent = `✅ Đã chọn xong ${studentImagesArr.length} ảnh`;
+      } else {
+        b3.className = "step-badge";
+        t3.textContent = "Chưa chọn ảnh";
+      }
+
+      const b4 = document.getElementById("badgeStep4");
+      const t4 = document.getElementById("badgeStep4Text");
+      if (isGrading) {
+        b4.className = "step-badge working";
+        t4.textContent = "⏳ Đang phân tích & chấm...";
+      } else if (gradedResults.length > 0) {
+        const reviewCount = gradedResults.filter(x => x.needsReview).length;
+        b4.className = "step-badge done";
+        t4.textContent = reviewCount > 0
+          ? `✅ Đã chấm ${gradedResults.length} bài (${reviewCount} cần xem lại)`
+          : `✅ Đã chấm xong ${gradedResults.length} bài`;
+      } else {
+        b4.className = "step-badge";
+        t4.textContent = "Chưa bắt đầu chấm";
+      }
+    }
 
     function normalizeText(s) {
       return String(s || "")
@@ -192,9 +365,10 @@
         list.innerHTML = "";
         status.textContent = "Chưa tải file đề/đáp án nào.";
         btnClear.style.display = "none";
+        updateBadges();
         return;
       }
-      status.textContent = `✅ Đang giữ ${examFilesArr.length} file Word (${loadedExamsText.length.toLocaleString()} ký tự).`;
+      status.textContent = `✅ Đã tải và đọc xong ${examFilesArr.length} file Word (${loadedExamsText.length.toLocaleString()} ký tự).`;
       btnClear.style.display = "inline-block";
       list.innerHTML = examFilesArr.map((f, i) => `
         <div class="file-chip">
@@ -202,6 +376,7 @@
           <button type="button" class="btn-danger" onclick="removeExamFile(${i})">✖ Xóa</button>
         </div>
       `).join("");
+      updateBadges();
     }
 
     async function addExamFiles(event) {
@@ -209,18 +384,22 @@
       const status = document.getElementById("examFileStatus");
       if (!files.length) return;
       status.textContent = "⏳ Đang đọc các file Word đề thi & đáp án...";
+      let added = 0;
       for (const file of files) {
         try {
           const arrayBuffer = await file.arrayBuffer();
           const result = await mammoth.extractRawText({ arrayBuffer });
           examFilesArr.push({ name: file.name, text: result.value });
+          added++;
         } catch (err) {
           console.error(err);
+          showToast(`Không đọc được file ${file.name}`, "error");
         }
       }
       event.target.value = "";
       rebuildExamsText();
       renderExamFiles();
+      if (added > 0) showToast(`✅ Đã tải file đề xong (${added} file mới)!`, "success");
     }
 
     function removeExamFile(index) {
@@ -241,15 +420,17 @@
       if (!studentRoster.length) {
         chip.innerHTML = "";
         status.textContent = "Chưa tải danh sách lớp. Hệ thống vẫn chấm bình thường và tự ghép khi thầy/cô tải danh sách lên.";
+        updateBadges();
         return;
       }
-      status.textContent = `✅ Đã tải danh sách ${studentRoster.length} học sinh.`;
+      status.textContent = `✅ Đã tải xong danh sách ${studentRoster.length} học sinh.`;
       chip.innerHTML = `
         <div class="file-chip">
           <span>📊 ${studentRosterFileName || "Danh sách lớp"} (${studentRoster.length} HS)</span>
           <button type="button" class="btn-danger" onclick="clearStudentList()">✖ Xóa</button>
         </div>
       `;
+      updateBadges();
     }
 
     async function loadStudentList(event) {
@@ -295,7 +476,6 @@
           const rawClass = classCol !== -1 ? String(r[classCol] ?? "").trim() : "";
 
           if (!rawName || rawName.length < 2) continue;
-
           if (
             normName.includes("tong cong") ||
             normName.includes("tong so") ||
@@ -304,13 +484,9 @@
             normName.includes("hieu truong") ||
             normName.includes("ghi chu") ||
             normName.includes("ngay ")
-          ) {
-            continue;
-          }
+          ) continue;
 
-          if (headerRowIdx !== -1 && rawStt !== "" && !/^\d+$/.test(rawStt)) {
-            continue;
-          }
+          if (headerRowIdx !== -1 && rawStt !== "" && !/^\d+$/.test(rawStt)) continue;
 
           studentRoster.push({
             stt: studentRoster.length + 1,
@@ -323,8 +499,10 @@
         event.target.value = "";
         renderStudentListChip();
         if (gradedResults.length) renderTable();
+        showToast(`✅ Đã tải danh sách lớp xong (${studentRoster.length} HS)!`, "success");
       } catch (err) {
         status.textContent = "❌ Không đọc được file Excel danh sách: " + err.message;
+        showToast("Không đọc được file Excel danh sách!", "error");
       }
     }
 
@@ -344,9 +522,10 @@
         list.innerHTML = "";
         status.textContent = "Chưa chọn ảnh bài làm nào.";
         btnClear.style.display = "none";
+        updateBadges();
         return;
       }
-      status.textContent = `✅ Đang chọn ${studentImagesArr.length} ảnh bài làm.`;
+      status.textContent = `✅ Đã tải xong ${studentImagesArr.length} ảnh bài làm (sẵn sàng bấm chấm).`;
       btnClear.style.display = "inline-block";
       list.innerHTML = studentImagesArr.map((f, i) => `
         <div class="file-chip">
@@ -354,6 +533,7 @@
           <button type="button" class="btn-danger" onclick="removeStudentImage(${i})">✖ Xóa</button>
         </div>
       `).join("");
+      updateBadges();
     }
 
     function addStudentImages(event) {
@@ -362,6 +542,7 @@
       studentImagesArr.push(...files);
       event.target.value = "";
       renderStudentImages();
+      showToast(`✅ Đã tải ảnh xong (${files.length} ảnh mới, tổng ${studentImagesArr.length} ảnh)!`, "success");
     }
 
     function removeStudentImage(index) {
@@ -417,16 +598,20 @@
       const prompts = getStepPrompts();
       const files = [...studentImagesArr];
       const status = document.getElementById("gradeStatus");
+      const doneBanner = document.getElementById("doneBanner");
       const btn = document.getElementById("btnStart");
 
       if (!examsText) return alert("Vui lòng tải ít nhất 1 file Word (.docx) Đề/Đáp án hoặc dán đáp án vào ô trên!");
       if (!files.length) return alert("Vui lòng chọn ảnh bài làm của học sinh!");
 
+      isGrading = true;
       btn.disabled = true;
+      doneBanner.style.display = "none";
+      updateBadges();
+
       const studentListHint = studentRoster.map(s => s.name).join(", ");
 
       try {
-        // 1. Chuyển toàn bộ ảnh sang base64
         const encodedImages = [];
         for (let i = 0; i < files.length; i++) {
           status.textContent = `⏳ Đang chuẩn bị ảnh ${i + 1}/${files.length}...`;
@@ -438,7 +623,6 @@
           });
         }
 
-        // 2. Tự động nhận diện & gom các trang nhiều mặt giấy của cùng 1 học sinh
         const groups = [];
         if (encodedImages.length === 1) {
           groups.push([encodedImages[0]]);
@@ -466,7 +650,6 @@
           }
         }
 
-        // 3. Chấm từng học sinh theo đúng nhóm ảnh đã gom
         for (let gIdx = 0; gIdx < groups.length; gIdx++) {
           const group = groups[gIdx];
           const namesLabel = group.map(x => x.fileName).join(", ");
@@ -493,22 +676,30 @@
             renderTable();
           } catch (err) {
             status.textContent = `❌ Lỗi ở bài ${gIdx + 1} (${namesLabel}): ${err.message}`;
+            showToast(`Lỗi chấm bài ${gIdx + 1}: ${err.message}`, "error");
           }
         }
 
-        status.textContent = `✅ Hoàn tất! Đã tự gom ${files.length} ảnh thành ${groups.length} bài kiểm tra và chấm xong.`;
+        status.textContent = "";
+        doneBanner.style.display = "block";
+        doneBanner.textContent = `✅ ĐÃ CHẤM XONG! Hệ thống đã tự động gom ${files.length} ảnh thành ${groups.length} bài kiểm tra. Thầy/cô kéo xuống Bước 4 để xem bảng điểm và xuất Excel nhé!`;
+        showToast(`✅ Đã chấm xong ${groups.length} bài!`, "success");
         clearAllStudentImages();
         if (studentRoster.length) matchWithStudentList();
       } catch (err) {
         status.textContent = `❌ Lỗi trong quá trình xử lý: ${err.message}`;
+        showToast(`Có lỗi xảy ra: ${err.message}`, "error");
       }
 
+      isGrading = false;
       btn.disabled = false;
+      updateBadges();
     }
 
     function matchWithStudentList() {
       if (!studentRoster.length) return alert("Thầy/cô vui lòng tải file Excel danh sách lớp trước khi ghép!");
       renderTable();
+      showToast("✅ Đã ghép điểm vào danh sách lớp!", "success");
     }
 
     function buildFinalRows() {
@@ -631,6 +822,7 @@
       XLSX.utils.book_append_sheet(wb, ws, "Bang_diem_TT22");
       const name = (document.getElementById("batchName").value.trim() || "Ket_qua_CHAM_THI_AI").replace(/[\\/:*?"<>|]/g, "_");
       XLSX.writeFile(wb, `${name}.xlsx`);
+      showToast("✅ Đã xuất file Excel thành công!", "success");
     }
 
     function getHistory() {
@@ -654,7 +846,7 @@
       });
       localStorage.setItem("educare_cham_thi_history", JSON.stringify(history.slice(0, 20)));
       renderHistory();
-      alert("✅ Đã lưu kết quả đợt chấm vào Lịch sử trên hệ thống!");
+      showToast("✅ Đã lưu kết quả đợt chấm vào Lịch sử!", "success");
     }
 
     function renderHistory() {
@@ -687,7 +879,8 @@
       studentRoster = h.studentRoster || [];
       renderStudentListChip();
       renderTable();
-      alert("✅ Đã tải lại đợt chấm: " + h.name);
+      updateBadges();
+      showToast("✅ Đã tải lại đợt chấm: " + h.name, "success");
     }
 
     function deleteHistory(id) {
@@ -698,6 +891,7 @@
     }
 
     renderHistory();
+    updateBadges();
   </script>
 </body>
 </html>
