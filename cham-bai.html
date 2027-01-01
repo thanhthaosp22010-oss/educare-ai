@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CHẤM THI AI – EDUCARE INTELLIGENCE</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+    body { background: #f1f5f9; color: #0f172a; margin: 0; padding: 0 0 60px; }
+    header { background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #fff; padding: 16px 20px; }
+    header .inner { max-width: 1180px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    header h1 { margin: 0; font-size: 1.3rem; }
+    header a { color: #fff; text-decoration: none; background: rgba(255,255,255,0.2); padding: 7px 14px; border-radius: 8px; font-size: 14px; }
+    .container { max-width: 1180px; margin: 18px auto; padding: 0 16px; }
+    .card { background: #fff; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 4px rgba(15,23,42,0.08); margin-bottom: 16px; }
+    h2 { margin: 0 0 12px; font-size: 1.05rem; color: #1e3a8a; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
+    label { display: block; font-weight: 600; margin: 10px 0 6px; font-size: 14px; }
+    input[type="text"], textarea, input[type="file"] { width: 100%; padding: 9px 11px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    button { border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-warn { background: #d97706; color: #fff; }
+    .btn-secondary { background: #475569; color: #fff; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status { margin-top: 10px; font-size: 13.5px; color: #1d4ed8; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13.5px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; vertical-align: top; }
+    th { background: #eff6ff; color: #1e3a8a; }
+    .score { font-weight: 700; color: #dc2626; }
+    .warn-row { background: #fef9c3; }
+    .detail-box { margin-top: 12px; padding: 12px; background: #f8fafc; border-left: 4px solid #2563eb; border-radius: 6px; font-size: 13.5px; }
+    .history-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px; margin-top: 8px; gap: 10px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="inner">
+      <h1>CHẤM THI AI – EDUCARE INTELLIGENCE</h1>
+      <a href="/index.html">← Quay lại Tạo Ma trận & Đề</a>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- BƯỚC 1 -->
+    <div class="card">
+      <h2>Bước 1: Thông tin đợt kiểm tra & Tải bộ Đề + Đáp án (Word .docx)</h2>
+      <div class="grid-2">
+        <div>
+          <label for="batchName">Tên đợt kiểm tra / Lớp / Môn:</label>
+          <input type="text" id="batchName" placeholder="VD: Giữa kì I - KHTN 8 - Lớp 8A" />
+        </div>
+        <div>
+          <label for="examFiles">Tải TẤT CẢ file Word Đề thi & Đáp án (.docx):</label>
+          <input type="file" id="examFiles" accept=".docx" multiple onchange="loadExamFiles(event)" />
+          <div class="status" id="examFileStatus">Chưa tải file đề/đáp án nào.</div>
+        </div>
+      </div>
+
+      <label for="extraExamText">Hoặc dán thêm / chỉnh sửa đáp án nhanh (tùy chọn):</label>
+      <textarea id="extraExamText" rows="2" placeholder="Nếu đã tải file .docx ở trên thì có thể để trống ô này."></textarea>
+    </div>
+
+    <!-- BƯỚC 2 -->
+    <div class="card">
+      <h2>Bước 2: Danh sách học sinh Excel (tải TRƯỚC hoặc SAU khi chấm đều được)</h2>
+      <input type="file" id="studentListFile" accept=".xlsx,.xls,.csv" onchange="loadStudentList(event)" />
+      <div class="status" id="studentListStatus">Chưa tải danh sách lớp. Hệ thống vẫn chấm bình thường và tự ghép khi thầy/cô tải danh sách lên.</div>
+    </div>
+
+    <!-- BƯỚC 3 -->
+    <div class="card">
+      <h2>Bước 3: Khung chat yêu cầu bổ sung của Giáo viên & Tải ảnh bài làm</h2>
+      <div class="grid-2">
+        <div>
+          <label for="gradingPrompt">💬 Yêu cầu thêm khi CHẤM ĐIỂM:</label>
+          <textarea id="gradingPrompt" rows="2" placeholder="VD: Đọc kỹ phần gạch xóa/sửa lại; sai đơn vị trừ 0,25đ; ưu tiên có lợi cho HS nếu diễn đạt tương đương."></textarea>
+        </div>
+        <div>
+          <label for="commentPrompt">💬 Yêu cầu thêm khi NHẬN XÉT (Thông tư 22/2021):</label>
+          <textarea id="commentPrompt" rows="2" placeholder="VD: Giọng văn khích lệ nhẹ nhàng, nêu rõ lỗi sai từng em và cách khắc phục, không trùng lặp."></textarea>
+        </div>
+      </div>
+
+      <label for="studentImages">Chọn ảnh bài làm của học sinh (không giới hạn số file):</label>
+      <input type="file" id="studentImages" accept="image/*" multiple />
+
+      <div class="btn-row">
+        <button class="btn-primary" id="btnStart" onclick="startGrading()">📝 Bắt đầu chấm toàn bộ ảnh</button>
+        <button class="btn-warn" onclick="matchWithStudentList()">🔄 Ghép điểm vào Danh sách lớp</button>
+        <button class="btn-success" onclick="exportExcel()">📊 Xuất file Excel (.xlsx)</button>
+        <button class="btn-secondary" onclick="saveCurrentBatch()">💾 Lưu kết quả vào Lịch sử</button>
+      </div>
+      <div class="status" id="gradeStatus"></div>
+    </div>
+
+    <!-- BƯỚC 4: BẢNG ĐIỂM -->
+    <div class="card">
+      <h2>Bước 4: Bảng điểm & Đánh giá theo Thông tư 22/2021/TT-BGDĐT</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>STT</th>
+            <th>Họ và tên HS</th>
+            <th>Lớp</th>
+            <th>Mã đề</th>
+            <th>Điểm</th>
+            <th>Mức đạt (TT 22)</th>
+            <th>Nhận xét riêng biệt</th>
+            <th>File ảnh</th>
+          </tr>
+        </thead>
+        <tbody id="resultBody"></tbody>
+      </table>
+      <div id="detailContainer"></div>
+    </div>
+
+    <!-- LỊCH SỬ LƯU TRỮ -->
+    <div class="card">
+      <h2>Lịch sử các đợt chấm đã lưu trên hệ thống</h2>
+      <div id="historyList">Chưa có đợt chấm nào được lưu.</div>
+    </div>
+  </div>
+
+  <script>
+    let loadedExamsText = "";
+    let studentRoster = []; // [{stt, name, className}]
+    let gradedResults = []; // kết quả từng ảnh
+
+    function normalizeText(s) {
+      return String(s || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    async function loadExamFiles(event) {
+      const files = event.target.files;
+      const status = document.getElementById("examFileStatus");
+      if (!files.length) return;
+      status.textContent = "⏳ Đang đọc các file Word đề thi & đáp án...";
+      let combined = "";
+      for (const file of files) {
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          const result = await mammoth.extractRawText({ arrayBuffer });
+          combined += `\n\n===== FILE: ${file.name} =====\n${result.value}`;
+        } catch (err) {
+          console.error(err);
+        }
+      }
+      loadedExamsText = combined.trim();
+      status.textContent = `✅ Đã đọc xong ${files.length} file Word (${loadedExamsText.length.toLocaleString()} ký tự).`;
+    }
+
+    async function loadStudentList(event) {
+      const file = event.target.files[0];
+      const status = document.getElementById("studentListStatus");
+      if (!file) return;
+      try {
+        const data = await file.arrayBuffer();
+        const wb = XLSX.read(data, { type: "array" });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+        studentRoster = [];
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i];
+          if (!r || (!r[1] && !r[0])) continue;
+          const name = String(r[1] || r[0] || "").trim();
+          const className = String(r[2] || "").trim();
+          if (name) studentRoster.push({ stt: studentRoster.length + 1, name, className });
+        }
+        status.textContent = `✅ Đã tải danh sách ${studentRoster.length} học sinh.`;
+        if (gradedResults.length) matchWithStudentList();
+      } catch (err) {
+        status.textContent = "❌ Không đọc được file Excel danh sách: " + err.message;
+      }
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function callGradeWithRetry(payload, maxRetry = 2) {
+      for (let attempt = 0; attempt <= maxRetry; attempt++) {
+        const res = await fetch("/api/grade-exam", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok) return data;
+        if (attempt < maxRetry && (res.status === 429 || res.status === 503)) {
+          await new Promise(r => setTimeout(r, 2500));
+          continue;
+        }
+        throw new Error(data.error || "Lỗi chấm bài");
+      }
+    }
+
+    async function startGrading() {
+      const extraText = document.getElementById("extraExamText").value.trim();
+      const examsText = (loadedExamsText + "\n" + extraText).trim();
+      const gradingPrompt = document.getElementById("gradingPrompt").value.trim();
+      const commentPrompt = document.getElementById("commentPrompt").value.trim();
+      const files = document.getElementById("studentImages").files;
+      const status = document.getElementById("gradeStatus");
+      const btn = document.getElementById("btnStart");
+
+      if (!examsText) return alert("Vui lòng tải ít nhất 1 file Word (.docx) Đề/Đáp án hoặc dán đáp án vào ô trên!");
+      if (!files.length) return alert("Vui lòng chọn ảnh bài làm của học sinh!");
+
+      btn.disabled = true;
+      const studentListHint = studentRoster.map(s => s.name).join(", ");
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        status.textContent = `⏳ Đang chấm ảnh ${i + 1}/${files.length}: ${file.name}...`;
+        try {
+          const base64 = await fileToBase64(file);
+          const data = await callGradeWithRetry({
+            examsText,
+            imageBase64: base64,
+            mimeType: file.type || "image/jpeg",
+            gradingPrompt,
+            commentPrompt,
+            studentListHint
+          });
+          gradedResults.push({
+            fileName: file.name,
+            studentName: data.studentName || "Chưa rõ tên",
+            className: data.className || "",
+            examCode: data.examCode || "",
+            totalScore: data.totalScore ?? "",
+            ratingTT22: data.ratingTT22 || "",
+            needsReview: Boolean(data.needsReview),
+            commentTT22: data.commentTT22 || "",
+            detailSummary: data.detailSummary || "",
+            htmlTable: data.htmlTable || ""
+          });
+          renderTable();
+        } catch (err) {
+          status.textContent = `❌ Lỗi ở ảnh ${file.name}: ${err.message}`;
+        }
+      }
+      status.textContent = `✅ Đã chấm xong ${files.length} bài!`;
+      btn.disabled = false;
+      if (studentRoster.length) matchWithStudentList();
+    }
+
+    function matchWithStudentList() {
+      if (!studentRoster.length) return alert("Thầy/cô vui lòng tải file Excel danh sách lớp trước khi ghép!");
+      renderTable();
+    }
+
+    function buildFinalRows() {
+      if (!studentRoster.length) {
+        return gradedResults.map((r, i) => ({
+          stt: i + 1,
+          name: r.studentName,
+          className: r.className,
+          examCode: r.examCode,
+          score: r.totalScore,
+          rating: r.ratingTT22,
+          comment: r.commentTT22,
+          fileName: r.fileName,
+          matched: !r.needsReview
+        }));
+      }
+
+      const usedIdx = new Set();
+      const rows = studentRoster.map(s => {
+        const target = normalizeText(s.name);
+        let foundIdx = -1;
+        for (let i = 0; i < gradedResults.length; i++) {
+          if (usedIdx.has(i)) continue;
+          const cand = normalizeText(gradedResults[i].studentName);
+          if (cand && (cand === target || cand.includes(target) || target.includes(cand))) {
+            foundIdx = i;
+            break;
+          }
+        }
+        if (foundIdx >= 0) {
+          usedIdx.add(foundIdx);
+          const g = gradedResults[foundIdx];
+          return {
+            stt: s.stt,
+            name: s.name,
+            className: s.className || g.className,
+            examCode: g.examCode,
+            score: g.totalScore,
+            rating: g.ratingTT22,
+            comment: g.commentTT22,
+            fileName: g.fileName,
+            matched: !g.needsReview
+          };
+        }
+        return {
+          stt: s.stt,
+          name: s.name,
+          className: s.className,
+          examCode: "",
+          score: "",
+          rating: "",
+          comment: "Chưa tìm thấy ảnh bài làm khớp tên",
+          fileName: "",
+          matched: false
+        };
+      });
+
+      // Các bài chưa khớp tên trong danh sách
+      gradedResults.forEach((g, i) => {
+        if (!usedIdx.has(i)) {
+          rows.push({
+            stt: rows.length + 1,
+            name: g.studentName + " (Chưa khớp DS)",
+            className: g.className,
+            examCode: g.examCode,
+            score: g.totalScore,
+            rating: g.ratingTT22,
+            comment: g.commentTT22,
+            fileName: g.fileName,
+            matched: false
+          });
+        }
+      });
+      return rows;
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById("resultBody");
+      const detail = document.getElementById("detailContainer");
+      const rows = buildFinalRows();
+      tbody.innerHTML = "";
+      rows.forEach(r => {
+        const tr = document.createElement("tr");
+        if (!r.matched) tr.className = "warn-row";
+        tr.innerHTML = `
+          <td>${r.stt}</td>
+          <td><b>${r.name}</b></td>
+          <td>${r.className}</td>
+          <td>${r.examCode}</td>
+          <td class="score">${r.score}</td>
+          <td>${r.rating}</td>
+          <td>${r.comment}</td>
+          <td>${r.fileName}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      detail.innerHTML = gradedResults.map((g, i) => `
+        <div class="detail-box">
+          <strong>Bài ${i + 1} – ${g.studentName} (${g.examCode || "Không rõ mã đề"}) – ${g.totalScore} điểm${g.needsReview ? " [CẦN KIỂM TRA LẠI]" : ""}:</strong>
+          <div>${g.htmlTable || g.detailSummary}</div>
+        </div>
+      `).join("");
+    }
+
+    function exportExcel() {
+      const rows = buildFinalRows();
+      if (!rows.length) return alert("Chưa có dữ liệu điểm để xuất!");
+      const data = rows.map(r => ({
+        "STT": r.stt,
+        "Họ và tên": r.name,
+        "Lớp": r.className,
+        "Mã đề": r.examCode,
+        "Điểm": r.score,
+        "Mức đạt (TT 22/2021)": r.rating,
+        "Nhận xét cá nhân hóa": r.comment,
+        "File ảnh": r.fileName
+      }));
+      const ws = XLSX.utils.json_to_sheet(data);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Bang_diem_TT22");
+      const name = (document.getElementById("batchName").value.trim() || "Ket_qua_CHAM_THI_AI").replace(/[\\/:*?"<>|]/g, "_");
+      XLSX.writeFile(wb, `${name}.xlsx`);
+    }
+
+    function getHistory() {
+      try { return JSON.parse(localStorage.getItem("educare_cham_thi_history") || "[]"); }
+      catch { return []; }
+    }
+
+    function saveCurrentBatch() {
+      const rows = buildFinalRows();
+      if (!rows.length) return alert("Chưa có kết quả để lưu!");
+      const name = document.getElementById("batchName").value.trim() || ("Đợt chấm " + new Date().toLocaleString("vi-VN"));
+      const history = getHistory();
+      history.unshift({
+        id: Date.now(),
+        name,
+        date: new Date().toLocaleString("vi-VN"),
+        count: rows.length,
+        gradedResults,
+        studentRoster
+      });
+      localStorage.setItem("educare_cham_thi_history", JSON.stringify(history.slice(0, 20)));
+      renderHistory();
+      alert("✅ Đã lưu kết quả đợt chấm vào Lịch sử trên hệ thống!");
+    }
+
+    function renderHistory() {
+      const box = document.getElementById("historyList");
+      const history = getHistory();
+      if (!history.length) {
+        box.innerHTML = "Chưa có đợt chấm nào được lưu.";
+        return;
+      }
+      box.innerHTML = history.map(h => `
+        <div class="history-item">
+          <div><b>${h.name}</b> <span style="color:#64748b;font-size:13px;">(${h.date} • ${h.count} dòng)</span></div>
+          <div>
+            <button class="btn-primary" onclick="loadHistory(${h.id})">Mở lại & Xuất Excel</button>
+            <button class="btn-secondary" onclick="deleteHistory(${h.id})">Xóa</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function loadHistory(id) {
+      const h = getHistory().find(x => x.id === id);
+      if (!h) return;
+      document.getElementById("batchName").value = h.name;
+      gradedResults = h.gradedResults || [];
+      studentRoster = h.studentRoster || [];
+      renderTable();
+      alert("✅ Đã tải lại đợt chấm: " + h.name);
+    }
+
+    function deleteHistory(id) {
+      if (!confirm("Xóa đợt chấm này khỏi lịch sử?")) return;
+      const next = getHistory().filter(x => x.id !== id);
+      localStorage.setItem("educare_cham_thi_history", JSON.stringify(next));
+      renderHistory();
+    }
+
+    renderHistory();
+  </script>
+</body>
+</html>
